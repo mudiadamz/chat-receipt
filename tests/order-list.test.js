@@ -24,17 +24,10 @@ test("a buyer without a name is never given one", () => {
   assert.equal(facts(listOf(read("2 risol 5rb"))).buyer, "");
 });
 
-test("a DP in the chat is money that is in, but not when it is only asked or promised", () => {
-  for (const text of ["DP 20rb", "udah dp 20rb ya kak", "sudah DP dulu 20rb"]) {
-    const { payment, moneyIn, toCome } = facts(listOf(read(`10 risol 5rb\n${text}`)));
-    assert.deepEqual([payment, moneyIn, toCome], ["deposit", 20_000, 30_000], text);
-  }
-  for (const text of ["bisa dp 20rb?", "DP dulu 20rb ya", "nanti dp 20rb"]) {
-    const order = read(`10 risol 5rb\n${text}`);
-    if (!order.deposit) continue; // not read as a DP at all, so nothing to count
-    const { payment, moneyIn, toCome, paymentNote } = facts(listOf(order));
-    assert.deepEqual([payment, moneyIn, toCome], ["none", 0, 50_000], text);
-    assert.match(paymentNote, /DP 20\.000 .*belum ditandai masuk/);
+test("a DP in the chat is not money that is in, before the seller says so", () => {
+  for (const text of ["DP 20rb", "udah dp 20rb ya kak", "sudah DP dulu 20rb", "bisa dp 20rb?", "DP dulu 20rb ya", "nanti dp 20rb"]) {
+    const { payment, moneyIn, toCome, deposit } = facts(listOf(read(`10 risol 5rb\n${text}`)));
+    assert.deepEqual([payment, moneyIn, toCome, deposit], ["none", 0, 50_000, 20_000], text);
   }
 });
 
@@ -87,6 +80,7 @@ test("an open price question or an unread line keeps the order open", () => {
 
 test("cancelled stays visible, out of all totals, and can be undone", () => {
   let list = listOf(read("10 risol 5rb\nDP 20rb"), read("2 kopi 5rb"));
+  list = setPayment(list, list[0].id, "deposit");
   list = cancelEntry(list, list[0].id, true);
   assert.equal(list.length, 2);
   assert.deepEqual(sumUp(list), { count: 1, cancelled: 1, moneyIn: 0, toCome: 10_000, open: 0 });
@@ -152,7 +146,8 @@ test("the text has the same facts as the screen", () => {
   let list = listOf(read("10 risol 5rb\nDP 20rb\ndiambil besok jam 9", "Rina"), read("2 risol 5rb\n5 lemper 4rb", "Sari"),
     read("beras 5kg 70rb", "Dewi"), read("3 kopi 5rb", "Tuti"), read("1 teh 3rb"));
   const idOf = (name) => list.find((entry) => entry.order.buyer === name).id;
-  list = cancelEntry(setPayment(list, idOf("Sari"), "paid"), idOf("Tuti"), true);
+  list = setPayment(setPayment(list, idOf("Rina"), "deposit"), idOf("Sari"), "paid");
+  list = cancelEntry(list, idOf("Tuti"), true);
   assert.equal(listText(list, NOW), [
     "*Daftar pesanan*", "23 Desember 2026", "4 pesanan, 1 batal", "Sudah masuk: Rp 50.000", "Belum masuk: Rp 33.000",
     "1 pesanan belum beres, jadi angkanya masih bisa berubah.", "",

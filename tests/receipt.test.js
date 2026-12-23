@@ -1,7 +1,7 @@
 // The receipt as data, as text for WhatsApp, and the line wrapping of the picture.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readChat, createOrder } from "../src/order-state.js";
+import { createFee, createOrder, readChat } from "../src/order-state.js";
 import { buildReceipt, receiptFileName, receiptText } from "../src/receipt.js";
 import { wrapText } from "../src/wrap-text.js";
 import { formatDate, formatNumber, formatQuantity, readPrice, readQuantity } from "../src/format.js";
@@ -35,8 +35,9 @@ test("a quantity typed in a field", () => {
 });
 
 test("the text for WhatsApp", () => {
-  const receipt = receiptFor("2 risol 5rb\n1 kopi goceng\n3 pcs es teh 4rb\nongkir 10rb\ndiskon 2rb\nDP 15rb",
-    { shop: "Dapur Sari", buyer: "Ibu Rina" });
+  const order = readChat(createOrder(), "2 risol 5rb\n1 kopi goceng\n3 pcs es teh 4rb\nongkir 10rb\ndiskon 2rb");
+  order.deposit = createFee(15_000);
+  const receipt = buildReceipt(order, { shop: "Dapur Sari", buyer: "Ibu Rina", date: DATE });
   assert.equal(receiptText(receipt), [
     "*Dapur Sari*", "Nota untuk Ibu Rina", "23 Desember 2026", "",
     "2 x risol @ 5.000 = 10.000", "1 x kopi = 5.000", "3 pcs es teh @ 4.000 = 12.000", "",

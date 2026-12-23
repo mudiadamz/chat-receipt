@@ -1,0 +1,286 @@
+{
+ "chat-receipt.list": [
+  {
+   "id": "1",
+   "addedAt": 1,
+   "isExample": false,
+   "isCancelled": false,
+   "payment": "none",
+   "paidAmount": null,
+   "order": {
+    "text": "10 risol 3rb, sudah lunas ya kak",
+    "sender": null,
+    "senders": [],
+    "rows": [
+     {
+      "name": "risol",
+      "unit": "",
+      "qty": 10,
+      "price": 3000,
+      "basis": "each",
+      "basisIsClear": false,
+      "question": null,
+      "source": "10 risol 3rb",
+      "key": "1|10 risol 3rb|risol",
+      "fromMemory": false,
+      "isManual": false
+     }
+    ],
+    "unread": [],
+    "shipping": null,
+    "discount": null,
+    "deposit": null,
+    "statedTotals": [],
+    "buyer": "Rina",
+    "isBuyerTyped": true,
+    "pickup": null,
+    "pastedOn": "2026-12-23",
+    "ignored": []
+   }
+  },
+  {
+   "id": "2",
+   "addedAt": 2,
+   "isExample": false,
+   "isCancelled": false,
+   "payment": "deposit",
+   "paidAmount": null,
+   "order": {
+    "text": "10 risol 6rb\nsudah dp 50rb",
+    "sender": null,
+    "senders": [],
+    "rows": [
+     {
+      "name": "risol",
+      "unit": "",
+      "qty": 10,
+      "price": 6000,
+      "basis": "each",
+      "basisIsClear": false,
+      "question": null,
+      "source": "10 risol 6rb",
+      "key": "1|10 risol 6rb|risol",
+      "fromMemory": false,
+      "isManual": false
+     }
+    ],
+    "unread": [],
+    "shipping": null,
+    "discount": null,
+    "deposit": {
+     "value": 50000,
+     "percent": null,
+     "question": null,
+     "source": "sudah dp 50rb"
+    },
+    "statedTotals": [],
+    "buyer": "Sari",
+    "isBuyerTyped": true,
+    "pickup": null,
+    "pastedOn": "2026-12-23",
+    "ignored": []
+   }
+  },
+  {
+   "id": "3",
+   "addedAt": 3,
+   "isExample": false,
+   "isCancelled": false,
+   "payment": "none",
+   "paidAmount": null,
+   "order": {
+    "text": "10 risol 6rb\ndp dulu 50rb ya",
+    "sender": null,
+    "senders": [],
+    "rows": [
+     {
+      "name": "risol",
+      "unit": "",
+      "qty": 10,
+      "price": 6000,
+      "basis": "each",
+      "basisIsClear": false,
+      "question": null,
+      "source": "10 risol 6rb",
+      "key": "1|10 risol 6rb|risol",
+      "fromMemory": false,
+      "isManual": false
+     }
+    ],
+    "unread": [],
+    "shipping": null,
+    "discount": null,
+    "deposit": {
+     "value": 50000,
+     "percent": null,
+     "question": null,
+     "source": "dp dulu 50rb ya"
+    },
+    "statedTotals": [],
+    "buyer": "Budi",
+    "isBuyerTyped": true,
+    "pickup": null,
+    "pastedOn": "2026-12-23",
+    "ignored": []
+   }
+  },
+  {
+   "id": "4",
+   "addedAt": 4,
+   "isExample": false,
+   "isCancelled": false,
+   "payment": "deposit",
+   "paidAmount": null,
+   "order": {
+    "text": "5 lemper 4rb",
+    "sender": null,
+    "senders": [],
+    "rows": [
+     {
+      "name": "lemper",
+      "unit": "",
+      "qty": 5,
+      "price": 4000,
+      "basis": "each",
+      "basisIsClear": false,
+      "question": null,
+      "source": "5 lemper 4rb",
+      "key": "1|5 lemper 4rb|lemper",
+      "fromMemory": false,
+      "isManual": false
+     }
+    ],
+    "unread": [],
+    "shipping": null,
+    "discount": null,
+    "deposit": {
+     "value": 5000,
+     "percent": null,
+     "question": null,
+     "source": null
+    },
+    "statedTotals": [],
+    "buyer": "Tuti",
+    "isBuyerTyped": true,
+    "pickup": null,
+    "pastedOn": "2026-12-23",
+    "ignored": []
+   }
+  },
+  {
+   "id": "5",
+   "addedAt": 5,
+   "isExample": false,
+   "isCancelled": false,
+   "payment": "paid",
+   "paidAmount": 20000,
+   "order": {
+    "text": "5 lemper 4rb\nudah aku transfer 20rb",
+    "sender": null,
+    "senders": [],
+    "rows": [
+     {
+      "name": "lemper",
+      "unit": "",
+      "qty": 5,
+      "price": 4000,
+      "basis": "each",
+      "basisIsClear": false,
+      "question": null,
+      "source": "5 lemper 4rb",
+      "key": "1|5 lemper 4rb|lemper",
+      "fromMemory": false,
+      "isManual": false
+     }
+    ],
+    "unread": [
+     {
+      "text": "udah aku transfer 20rb",
+      "reason": "number",
+      "key": "1|unread|udah aku transfer 20rb"
+     }
+    ],
+    "shipping": null,
+    "discount": null,
+    "deposit": null,
+    "statedTotals": [],
+    "buyer": "Dewi",
+    "isBuyerTyped": true,
+    "pickup": null,
+    "pastedOn": "2026-12-23",
+    "ignored": []
+   }
+  },
+  {
+   "id": "6",
+   "addedAt": 6,
+   "isExample": false,
+   "isCancelled": true,
+   "payment": "none",
+   "paidAmount": null,
+   "order": {
+    "text": "2 kopi 5rb",
+    "sender": null,
+    "senders": [],
+    "rows": [
+     {
+      "name": "kopi",
+      "unit": "",
+      "qty": 2,
+      "price": 5000,
+      "basis": "each",
+      "basisIsClear": false,
+      "question": null,
+      "source": "2 kopi 5rb",
+      "key": "1|2 kopi 5rb|kopi",
+      "fromMemory": false,
+      "isManual": false
+     }
+    ],
+    "unread": [],
+    "shipping": null,
+    "discount": null,
+    "deposit": null,
+    "statedTotals": [],
+    "buyer": "Wati",
+    "isBuyerTyped": true,
+    "pickup": null,
+    "pastedOn": "2026-12-23",
+    "ignored": []
+   }
+  }
+ ],
+ "chat-receipt.order": {
+  "text": "10 risol 6rb, sudah dp 50rb",
+  "sender": null,
+  "rows": [
+   {
+    "name": "risol",
+    "unit": "",
+    "qty": 10,
+    "price": 6000,
+    "basis": "each",
+    "basisIsClear": false,
+    "question": null,
+    "source": "10 risol 6rb",
+    "key": "1|10 risol 6rb|risol",
+    "fromMemory": false,
+    "isManual": false
+   }
+  ],
+  "ignored": [],
+  "shipping": null,
+  "discount": null,
+  "deposit": {
+   "value": 50000,
+   "percent": null,
+   "question": null,
+   "source": "sudah dp 50rb"
+  },
+  "buyer": "Nina",
+  "isBuyerTyped": true,
+  "pickup": null,
+  "pastedOn": "2026-12-23",
+  "listId": null
+ }
+}
