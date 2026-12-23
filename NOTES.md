@@ -2,14 +2,14 @@
 
 ## Status
 
-v0.2.0, 2026-12-23: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
+v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
 
 Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide, with a look at 1280. Not yet tried on a real phone.
 
 ## The five checks
 
 1. **One plain sentence**: "Tempel chat pesanan, langsung jadi nota yang bisa dikirim ke pembeli."
-2. **A link that works on a phone in ten seconds**: one page, no sign-up, no install, and a "Coba contoh" button. HTML, CSS and scripts together are 185 KB, 69 KB when compressed.
+2. **A link that works on a phone in ten seconds**: one page, no sign-up, no install, and a "Coba contoh" button. HTML, CSS and scripts together are 200 KB, 75 KB when compressed.
 3. **Ends in a picture to send**: a PNG receipt, 1200 px wide, through the phone's own share sheet.
 4. **Many people meet it weekly**: sellers take orders in chat. Seen in real Threads posts, for example a sushi seller on 23 Dec 2026 whose pre-order chats got buried.
 5. **One thing, done in a day, with a twist** (v0.2.0 adds a second thing, the list, which stays out of sight until it is used): free receipt makers exist (read on 23 Dec 2026). lapaknota.com starts from a catalogue, strukkilat.com from name, quantity and price fields. Neither page describes pasting the chat itself. Here there is no form to fill first: one box, paste, receipt.
@@ -20,7 +20,7 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
 - Order parser: the usual ways to write an item, several items on one line, list numbers, copied WhatsApp lines, numbers as words, delivery, discount (also in percent), down payment, a stated total to compare with.
 - Page: live rows, each/for-all choice, one-tap prices, remembered prices (visible, editable, clearable), remembered shop name, unread lines, a choice of person when a chat has several senders.
 - Receipt as picture and as WhatsApp text, both made from the same data. An incomplete receipt says so on the picture itself.
-- 182 `node --test` tests, 33 of them new in v0.2.0: 32 written before the code they test, one after. Of the first 149, 87 were written before any code (the first commit holds them, failing). 30 came later, for things that were read wrong or needlessly refused. 28 came with v0.1.1, all but one before the code, and 4 with v0.1.2.
+- 211 `node --test` tests, 29 of them new in v0.2.1, all written before the code they test (19 at the start, 10 after trying chats). 33 came with v0.2.0: 32 before the code, one after. Of the first 149, 87 were written before any code (the first commit holds them, failing). 30 came later, for things that were read wrong or needlessly refused. 28 came with v0.1.1, all but one before the code, and 4 with v0.1.2.
 - "beras 5kg 70rb", "1/2 kg ayam 40rb", "kain 3 meter 60rb": kilos, litres and metres with a bare price are asked, per kilo (or metre) or for all, and do not count until chosen. "@14rb", "14rb/kg", "14rb perkilo", "20rb/meter" and exactly one kilo or metre stay clear.
 - "Risol mayo" on one line and "2 x 5.000" (or "2 pcs @5000", "5.000 x 2") on the next are one item, also in copied WhatsApp lines of the same person. Greetings, talk, people, addresses, lines with a quantity or price of their own, and amounts that come before their names are not joined.
 - The last chat and every choice made in it are kept in `localStorage`, on this phone only, and are back when the page opens again. "Kosongkan" removes them, and the page says so. The example is never kept. Missing, blocked, full or damaged storage was tried in Chrome: the page works, it only forgets.
@@ -32,13 +32,24 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
 - A pickup time is read only next to a word like "diambil" or "buat", or alone on a line with a date or time. A question, a doubt ("kalau", "atau"), money words, two different days, "Sabtu" said on a Saturday, "malam Minggu" and a weekday that does not fit the date all leave it empty. In a copied chat "besok" counts from the day of that message. The time stays in the words of the chat.
 - Every change starts from what is on the phone at that moment, so two open pages keep each other's orders. Blocked or full storage: the order stays in the box and the page says so. A damaged order is left out as a whole, reported, and its raw text set aside until the seller has seen the message.
 - Checked in Chrome at both widths: three buyers (DP, paid, open price question), the same chat twice, reload, cancel, correction with a reload in between, remove and undo, the copied text, 40 orders, damaged, blocked and full storage, the example. No sideways scroll, no console errors, no other host.
+- v0.2.1, payment (`src/payment-claim.js`): a chat never decides that money came in.
+  - "sudah lunas ya kak", "udah transfer", "sdh tf", "udah aku transfer 30rb", "sudah dp 50rb": the order stays "Belum bayar", with "Pembeli bilang sudah lunas. Uangnya sudah masuk? Ketuk Lunas." under the buttons, and the same words in the copied list. After the tap the line is gone, taking the tap back brings it back. A tap on DP fills in the amount the buyer named.
+  - The same is shown under the receipt before saving. A DP has the button "Ya, sudah masuk" there, which does the same as typing it.
+  - It asks for Lunas when the words say everything ("lunas", "sisanya") or when nothing says otherwise. An amount below the total, "setengah", "ongkir", or a DP named anywhere in the chat asks for DP.
+  - Not a claim: questions, plans, conditions, denials, a failed transfer, "yang kemarin udah lunas". "dp dulu 50rb ya", "bisa dp 50rb?" and a bare "DP 50rb" are a DP that is named but not marked as received: "DP 50.000 belum ditandai masuk. Sudah masuk? Ketuk DP." In v0.2.0 the bare "DP 50rb" and "sudah dp 50rb" counted at once.
+  - With several senders only the chosen one counts. When nobody is chosen, the line names who said it: "Dapur Sari bilang sudah lunas".
+  - The line is read from the chat that was kept, so orders saved by v0.2.0 show it too. Their amounts and payment stay as they were, tested with orders that the code of v0.2.0 stored (`tests/fixtures`).
+  - Tried with 160 made-up chats. Checked in Chrome at both widths: both chats, tap, take back, reload, copied texts, a v0.2.0 list. No sideways scroll, no console errors.
 
 ## Left
 
+- A DP that v0.2.0 counted on the buyer's word stays counted: nothing in the stored order tells it from a DP the seller confirmed.
+- Not read as a claim: "sudah kak" as the answer to "sudah transfer?", "bayar lunas ya", "udah lunas kan", "aku transfer 30rb ya" (that one is shown as unread), and a transfer that is only a picture.
+- With two transfers in one chat the last one is quoted. The other stays in the list of unread lines.
+- The receipt does not say "Lunas", also not after the tap in the list.
 - The list lives in `localStorage` only: clearing the browser's data removes it, and iPhones may do that by themselves after a week without a visit. The page advises to copy it now and then. There is no way to read a copied list back in.
 - The receipt still counts "diambil besok jam 9" as unread, as before; only the list knows that the line was understood. Taking it away on the receipt too would be a change for people who never use the list.
 - "diambil 26 Desember" is read as a pickup day, but the parser also makes an item of it ("26 diambil desember", without a price), as it did before. The order stays marked as incomplete until that row is removed.
-- "sudah lunas" in a chat does not set "Lunas"; that is one tap. "DP dulu 50rb ya" is shown as a DP that is not marked as received.
 - The same chat with one line more is a new order for the list. Only the same text is recognised.
 - Two spellings ("es teh", "esteh"), and "box" next to "dus", are not added up.
 - An order without a day comes after those with one. Orders on the same day are in the order they were saved, not by time.
@@ -66,8 +77,12 @@ In v0.1.1: when a name and the price line below it belong together. "Risol mayo"
 
 In v0.2.0: when is a total in the list final? The receipt already asks its questions, and a seller may save without answering them. The list could have refused such an order, or shown its number like any other. It takes the order, because losing it is worse, but the total reads "baru terhitung", the reason is under it, and the sums above say that they can still change. The same for "Lunas": it keeps the amount that was paid. When the order is corrected afterwards, the difference is shown ("kurang 10.000") instead of the new total quietly counting as paid.
 
+In v0.2.1: what the receipt says about a DP that only the buyer named. Leaving it out is safe, but then the buyer who did pay asks where it went. Printing "DP" and "Sisa", as before, makes the seller confirm money they never saw. It says "DP (belum dikonfirmasi): 50.000" with the full total and no "Sisa", in the picture and in the text. After the tap, or when the seller types the DP, it is "DP" and "Sisa" as before. "Sudah lunas" is not on the receipt at all, only on the page. The price is one tap more for a seller who types "DP 50rb" into the chat box, because it looks the same as a buyer's words.
+
 ## The mistakes
 
+- v0.2.1: payment words could become goods. "udah dilunasin 30rb" and "sudah melakukan pembayaran sebesar Rp 30.000" were added to the total as an item, and "10 risol 3rb udah lunas" without a comma was not read at all. All three were already so in v0.2.0, and only showed up when trying chats.
+- v0.2.1: "udah transfer setengah dulu ya" first asked for Lunas, which would have counted all of it with one tap.
 - v0.2.0: the check for impossible dates let month 13 through, so "diambil 26/13" became 26 January. It also made every copied message from the 13th of the month or later look unclear, because 23/12 could then "also" be month 23. The tests written first caught both.
 - v0.2.0: a list that could not be read at all was first reported as "1 pesanan", a number nobody knew. Seen on a screenshot, not in a test. The bar with "Kembalikan" also stayed on top of the total while the next chat was already in the box.
 - The parser had all its tests green and was still wrong. Trying 341 made-up but realistic messages showed clear-looking wrong totals: "gorengan 10rb dapat 5" gave 50.000 instead of 10.000, "cashback 5rb" was added instead of subtracted, "donat 6 pcs 25rb/box" was multiplied by the pieces, and "Bandung 40100" became an item of Rp 40.100. All are tests now, in `tests/found-by-trying.test.js`.

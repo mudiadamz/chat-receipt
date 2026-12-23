@@ -55,7 +55,9 @@ Masakan rumah, jajanan, kue pesanan, buka PO, jualan di grup. Siapa pun yang pes
 
 **Kalau salah baca?** Yang meragukan ditanyakan, tidak ditebak. `cepek` itu 100 atau 100.000? Kamu yang pilih. Tulisan yang tidak kebaca juga ditunjukkan. Tetap cek totalnya sebelum dikirim, ya.
 
-**Ongkir, diskon, DP?** Ikut dihitung, lengkap dengan sisanya.
+**Ongkir, diskon, DP?** Ikut dihitung, lengkap dengan sisanya. DP yang baru disebut di chat dipotong setelah kamu ketuk **Ya, sudah masuk**.
+
+**Pembeli bilang "sudah lunas ya kak"?** Kata-katanya ditunjukkan, tapi uangnya baru dihitung setelah kamu cek dan ketuk **Lunas**.
 
 **Waktu ambilnya ikut kebaca?** Kalau jelas, ya: `diambil besok jam 9` atau `Sabtu 26/12`. Kalau tidak jelas, dikosongkan dan kamu isi sendiri.
 
