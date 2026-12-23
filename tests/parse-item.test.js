@@ -72,7 +72,7 @@ test("a list number only counts as one when the list starts at 1", () => {
 });
 
 test("each or for all: shown as unclear only when it is", () => {
-  for (const text of ["2 risol 5rb", "risol 2 5rb", "2x risol 5rb", "2 beras 5kg 70rb", "1/2 kg ayam 40rb"]) {
+  for (const text of ["2 risol 5rb", "risol 2 5rb", "2x risol 5rb", "2 beras 5kg 70rb", "2 kain 3 meter 60rb"]) {
     const item = onlyItem(text);
     assert.deepEqual([item.basis, item.basisIsClear], ["each", false], text);
   }
@@ -108,6 +108,35 @@ test("a price behind more than one kilo or litre is per kilo or for all: no usua
   }
   assert.deepEqual([onlyItem("beras 5kg").price, onlyItem("beras 5kg").basis], [null, "each"]);
   assert.deepEqual(brief(onlyItem("telur 1kg 28.000")), [1, "", "telur 1kg", 28_000]);
+});
+
+test("less than a kilo and metres are asked the same way", () => {
+  const cases = [
+    ["1/2 kg ayam 40rb", 0.5, "ayam", 40_000], ["ayam 1/2 kg 40rb", 0.5, "ayam", 40_000], ["ayam ½ kg 40rb", 0.5, "ayam", 40_000],
+    ["setengah kilo ayam 40rb", 0.5, "ayam", 40_000], ["seperempat kg cabe 20rb", 0.25, "cabe", 20_000],
+    ["ayam 0,5 kg 40.000", 0.5, "ayam", 40_000], ["1/2 liter minyak 10rb", 0.5, "minyak", 10_000],
+    ["kain 3 meter 60rb", 3, "kain", 60_000], ["3 meter kain 60rb", 3, "kain", 60_000], ["kain 3 mtr 60rb", 3, "kain", 60_000],
+    ["kain 3 meter 60.000", 3, "kain", 60_000], ["kain 2,5 meter 60rb", 2.5, "kain", 60_000], ["pita setengah meter 5rb", 0.5, "pita", 5_000],
+  ];
+  for (const [text, qty, name, price] of cases) {
+    const item = onlyItem(text);
+    assert.deepEqual([item.qty, item.name, item.price, item.basis, item.basisIsClear], [qty, name, price, null, false], text);
+  }
+});
+
+test("less than a kilo and metres that say what the price is for stay clear", () => {
+  for (const text of ["ayam 1/2 kg @40rb", "1/2 kg ayam 40rb/kg", "ayam setengah kilo 40rb perkilo", "ayam 1/2 kg 40rb per kilo",
+    "ayam 1/2 kg x 40rb", "ayam 1/2 kg 40rb = 20rb", "ayam 3 meter @40rb", "ayam 3 meter 40rb/meter", "ayam 3 meter 40rb per meter",
+    "ayam 3 meter 40rb permeter", "ayam 3 mtr 40rb/meter", "ayam 3 meter 40rb/m", "ayam 1 kg 40rb", "ayam sekilo 40rb", "ayam 1 meter 40rb"]) {
+    const item = onlyItem(text);
+    assert.deepEqual([item.name, item.price, item.basis, item.basisIsClear], ["ayam", 40_000, "each", true], text);
+  }
+  for (const text of ["kain 3 meter = 60rb", "kain 3 meter total 60rb"]) {
+    const item = onlyItem(text);
+    assert.deepEqual([item.price, item.basis, item.basisIsClear], [60_000, "total", true], text);
+  }
+  assert.deepEqual(brief(onlyItem("kain 1 meter 60.000")), [1, "", "kain 1 meter", 60_000]);
+  assert.deepEqual(brief(onlyItem("ayam 500 gram 40rb")), [1, "", "ayam 500 gram", 40_000]); // a size, not a quantity
 });
 
 test("an item without a price is kept with an empty price", () => {

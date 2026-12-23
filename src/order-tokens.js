@@ -150,6 +150,7 @@ function joinTokens(tokens, text) {
     const next = tokens[i + 1];
     const last = joined.at(-1);
     const nextWord = next?.type === "word" ? next.text.toLowerCase() : null;
+    const perUnit = nextWord === "m" ? "meter" : nextWord; // "60rb/m"
     if (token.type === "number" && nextWord && SIZE_UNITS.has(nextWord)) {
       joined.push(make("word", text, token.start, next.end, { isSize: true })); // 600 ml
       i++;
@@ -161,8 +162,8 @@ function joinTokens(tokens, text) {
     } else if (token.type === "number" && nextWord && COUNT_UNITS.has(nextWord) && !isFruit(tokens, i) && !isNextPackage(tokens, i)) {
       joined.push({ ...token, end: next.end, text: text.slice(token.start, next.end), unit: next.text.toLowerCase(), isWeight: WEIGHTS.has(nextWord) });
       i++;
-    } else if ((token.type === "slash" || /^per$/i.test(token.text)) && nextWord && COUNT_UNITS.has(nextWord)) {
-      joined.push(make("per", text, token.start, next.end, { unit: nextWord }));
+    } else if ((token.type === "slash" || /^per$/i.test(token.text)) && nextWord && COUNT_UNITS.has(perUnit)) {
+      joined.push(make("per", text, token.start, next.end, { unit: perUnit }));
       i++;
     } else if (token.type === "word" && /^per./i.test(token.text) && COUNT_UNITS.has(token.text.toLowerCase().slice(3))) {
       joined.push(make("per", text, token.start, token.end, { unit: token.text.toLowerCase().slice(3) })); // "14rb perkilo"

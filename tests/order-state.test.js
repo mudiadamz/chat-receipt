@@ -35,6 +35,21 @@ test("beras 5kg 70rb counts only after a choice: per kilo or for all", () => {
   assert.deepEqual([summarize(order).isComplete, summarize(order).total, describeProblems(order)], [true, 355_000, ""]);
 });
 
+test("half a kilo and metres count only after the same choice", () => {
+  const order = read("1/2 kg ayam 40rb\nkain 3 meter 60rb");
+  const [chicken, cloth] = order.rows;
+  assert.deepEqual([rowAmount(chicken), rowAmount(cloth), summarize(order).total], [null, null, 0]);
+  cloth.basis = "total";
+  assert.equal(describeProblems(order), "Belum lengkap: harga ayam belum dipilih, per kg atau untuk semua.");
+  chicken.basis = "each";
+  assert.deepEqual([summarize(order).total, describeProblems(order)], [80_000, ""]);
+  chicken.basis = "total";
+  cloth.basis = null;
+  assert.equal(describeProblems(order), "Belum lengkap: harga kain belum dipilih, per meter atau untuk semua.");
+  cloth.basis = "each";
+  assert.deepEqual([summarize(order).total, describeProblems(order)], [220_000, ""]);
+});
+
 test("a choice between per kilo and for all is not needed for one kilo", () => {
   const order = read("beras 5kg 70rb");
   order.rows[0].qty = 1;
@@ -55,7 +70,7 @@ test("discount, percent discount, down payment and what remains", () => {
 });
 
 test("half a kilo is rounded to whole Rupiah", () => {
-  assert.equal(summarize(read("0,25 kg cabe 45.555")).total, 11_389);
+  assert.equal(summarize(read("0,25 kg cabe @45.555")).total, 11_389);
 });
 
 test("a missing price makes the total incomplete and says so", () => {

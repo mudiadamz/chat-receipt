@@ -31,7 +31,7 @@ export function readItems(tokens, text) {
 }
 
 const isBigNumber = (part) => part.type === "number" && !part.unit && part.value >= 1_000;
-const isSeveralKilos = ({ value, unit }) => value > 1 && SOLD_BY_AMOUNT.has(unit);
+const isMoreOrLessThanOne = ({ value, unit }) => value !== 1 && SOLD_BY_AMOUNT.has(unit); // 5 kg, 1/2 kg, 3 meter
 
 // Neighbouring words become one name part, without "halo kak mau pesan" and "ya kak".
 function groupNames(tokens, text) {
@@ -84,7 +84,7 @@ function readItem(parts, text) {
   if (prices.length === 2) prices = withoutSize(prices, sizes);
   // "2 beras 5kg": something else is counted, so the weight is part of the name.
   // In "beras 5kg 70.000" the other number is the price, and what it is for must be asked.
-  const isAsked = prices.length === 0 && numbers.some(isBigNumber) && numbers.some(isSeveralKilos);
+  const isAsked = prices.length === 0 && numbers.some(isBigNumber) && numbers.some(isMoreOrLessThanOne);
   if (numbers.length === 2 && !isAsked && Boolean(numbers[0].isWeight) !== Boolean(numbers[1].isWeight)) {
     const size = numbers.find((part) => part.isWeight);
     if (text.slice(0, size.start).trim() !== "") {
@@ -116,7 +116,7 @@ function readItem(parts, text) {
   const isEach = parts.some((part) => part.type === "at" || part.type === "per") || isMultiplied(parts, count, price);
   if (isTotal && isEach) return null;
   const basisIsClear = base.basisIsClear || isTotal || isEach;
-  const basis = isTotal ? "total" : !basisIsClear && isSeveralKilos(count) ? null : "each";
+  const basis = isTotal ? "total" : !basisIsClear && isMoreOrLessThanOne(count) ? null : "each";
   return { ...base, ...readAnswer(price), basis, basisIsClear };
 }
 

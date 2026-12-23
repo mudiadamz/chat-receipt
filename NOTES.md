@@ -21,12 +21,12 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360, 320 and 1280 p
 - Page: live rows, each/for-all choice, one-tap prices, remembered prices (visible, editable, clearable), remembered shop name, unread lines, a choice of person when a chat has several senders.
 - Receipt as picture and as WhatsApp text, both made from the same data. An incomplete receipt says so on the picture itself.
 - 117 `node --test` tests. 87 were written before any code (the first commit holds them, failing). 30 came later, for things that were read wrong or needlessly refused.
-- "beras 5kg 70rb": more than one kilo or litre with a bare price is asked, per kilo or for all, and does not count until chosen. "@14rb", "14rb/kg", "14rb perkilo" and "1 kg telur 28rb" stay clear.
+- "beras 5kg 70rb", "1/2 kg ayam 40rb", "kain 3 meter 60rb": kilos, litres and metres with a bare price are asked, per kilo (or metre) or for all, and do not count until chosen. "@14rb", "14rb/kg", "14rb perkilo", "20rb/meter" and exactly one kilo or metre stay clear.
 
 ## Left
 
 - Real phones: the share sheet, saving inside the browsers of other apps, and the keyboard were only simulated.
-- Less than a kilo ("1/2 kg ayam 40rb") and metres ("kain 3 meter 60rb") still count as each by default, with the other reading one tap away.
+- "kain 3m 60rb" is shown as unread, because "3m" can also be 3 million. Grams ("ayam 500 gr 40rb") are part of the name, so the price is for that pack. "1/2 lusin donat 60rb" counts as the price of a dozen, with the other reading one tap away.
 - "Risol mayo" on one line and "2 x 5.000" on the next are shown as two unread lines, not joined.
 - A name without a number ("risol mayo") is shown as unread. Small talk with unusual words is sometimes shown there too.
 - The text is gone when the phone closes the page in the background.
