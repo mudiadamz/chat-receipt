@@ -22,10 +22,10 @@ export function createListView(store, { onopen, isBoxInUse }) {
     const hasList = entries.length > 0 || kept.damage > 0;
     byId("list").hidden = !hasList;
     byId("to-list").hidden = !hasList;
-    byId("to-list").textContent = `Daftar pesanan (${entries.length})`;
+    byId("to-list").textContent = entries.length > 0 ? `Daftar pesanan (${entries.length})` : "Daftar pesanan";
     document.body.classList.toggle("has-list", hasList);
     byId("list-damage").hidden = kept.damage === 0;
-    byId("list-damage-text").textContent = `${kept.damage} pesanan tersimpan tidak bisa dibuka lagi, datanya rusak. Cek lagi chatnya, ya.`;
+    byId("list-damage-text").textContent = `${kept.isAllLost ? "Daftar yang tersimpan" : `${kept.damage} pesanan di daftar`} tidak bisa dibuka lagi, datanya rusak. Cek lagi chatnya, ya.`;
     byId("list-body").hidden = entries.length === 0;
     keepFocus(() => {
       renderSums();

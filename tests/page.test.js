@@ -25,6 +25,13 @@ test("the page says that the chat is kept on this phone, and which button remove
   assert.match(sentence, /tidak dikirim ke mana pun/);
   assert.match(sentence, /tersimpan di HP ini sampai kamu ketuk Kosongkan/);
   assert.match(html, /<button[^>]*id="clear-all"[^>]*>Kosongkan<\/button>/);
+  assert.match(sentence, /Nama dan pesanan yang kamu masukkan ke daftar tersimpan sampai kamu hapus/);
+  assert.match(html, /<button[^>]*id="clear-list"[^>]*>Hapus semua pesanan<\/button>/);
+});
+
+test("a new visitor sees no list", () => {
+  assert.match(html, /<section[^>]*id="list"[^>]* hidden>/);
+  assert.match(html, /<a[^>]*id="to-list"[^>]* hidden>/);
 });
 
 test("typed text never becomes HTML", () => {
@@ -33,9 +40,9 @@ test("typed text never becomes HTML", () => {
   }
 });
 
-test("the parser modules know nothing about the page", () => {
+test("the parser and list modules know nothing about the page", () => {
   for (const name of ["amounts.js", "number-words.js", "order-words.js", "order-tokens.js", "two-lines.js", "split-line.js", "place.js",
-    "parse-order.js"]) {
+    "parse-order.js", "pickup.js", "order-list.js", "list-text.js", "list-store.js"]) {
     assert.doesNotMatch(read(`src/${name}`), /\b(?:document|window|localStorage)\b/, name);
   }
 });

@@ -17,23 +17,25 @@ export function createListStore(storage) {
     }
   }
 
-  /** `damage`: how many orders could not be read, now or before. */
+  /** `damage`: how many orders could not be read, now or before. `isAllLost`: a whole list, so nobody knows how many. */
   function read() {
     let raw = null;
     try {
       raw = storage?.getItem(STORAGE_KEY) ?? null;
     } catch {
-      return { entries: [], damage: 0, raw: null, found: 0 };
+      return { entries: [], damage: 0, isAllLost: false, raw: null, found: 0 };
     }
-    const earlier = storage ? readDamaged().reduce((sum, { count }) => sum + (Number(count) || 1), 0) : 0;
-    if (raw === null) return { entries: [], damage: earlier, raw, found: 0 };
+    const damaged = storage ? readDamaged() : [];
+    const earlier = damaged.reduce((sum, item) => sum + (Number(item?.count) || 1), 0);
+    const wasAllLost = damaged.some((item) => !item?.count);
+    if (raw === null) return { entries: [], damage: earlier, isAllLost: wasAllLost, raw, found: 0 };
     let kept = null;
     try {
       kept = JSON.parse(raw);
     } catch { /* told below */ }
     const entries = Array.isArray(kept) ? kept.filter(isEntry) : [];
     const found = Array.isArray(kept) ? kept.length - entries.length : 1;
-    return { entries, damage: earlier + found, raw, found };
+    return { entries, damage: earlier + found, isAllLost: wasAllLost || !Array.isArray(kept), raw, found };
   }
 
   /**
@@ -43,10 +45,10 @@ export function createListStore(storage) {
    */
   function change(update) {
     if (!storage) return false;
-    const { entries, raw, found } = read();
+    const { entries, raw, found, isAllLost } = read();
     try {
       const damaged = readDamaged();
-      if (found > 0 && damaged.at(-1)?.raw !== raw) storage.setItem(DAMAGED_KEY, JSON.stringify([...damaged, { count: found, raw }]));
+      if (found > 0 && damaged.at(-1)?.raw !== raw) storage.setItem(DAMAGED_KEY, JSON.stringify([...damaged, { count: isAllLost ? null : found, raw }]));
       const text = JSON.stringify(update(entries));
       storage.setItem(STORAGE_KEY, text);
       return storage.getItem(STORAGE_KEY) === text;

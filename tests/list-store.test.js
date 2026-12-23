@@ -86,7 +86,7 @@ test("a damaged order is reported and set aside, the others stay", () => {
   const raw = JSON.stringify([...damaged, good]);
   storage.setItem(KEY, raw);
   const store = createListStore(storage);
-  assert.deepEqual([items(store), store.read().damage], [["2 kopi"], damaged.length]);
+  assert.deepEqual([items(store), store.read().damage, store.read().isAllLost], [["2 kopi"], damaged.length, false]);
   store.change((entries) => setPayment(entries, "1", "paid"));
   assert.equal(store.read().damage, damaged.length); // still said after the next change
   assert.ok([...storage.data.values()].some((value) => value.includes(JSON.stringify(raw)))); // and nothing thrown away
@@ -98,9 +98,9 @@ test("a list that cannot be read at all is reported, and not written over", () =
   for (const raw of ["{", "5", "{}", "\"text\"", ""]) {
     const storage = fakeStorage({ [KEY]: raw });
     const store = createListStore(storage);
-    assert.deepEqual([store.read().entries, store.read().damage > 0], [[], true], raw);
+    assert.deepEqual([store.read().entries, store.read().damage > 0, store.read().isAllLost], [[], true, true], raw);
     assert.equal(store.change(add("2 kopi 5rb", "1")), true);
-    assert.deepEqual([items(store), store.read().damage > 0], [["2 kopi"], true], raw);
+    assert.deepEqual([items(store), store.read().damage > 0, store.read().isAllLost], [["2 kopi"], true, true], raw);
   }
   const storage = fakeStorage({ [KEY]: "{" });
   const set = storage.setItem;
