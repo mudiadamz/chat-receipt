@@ -58,6 +58,13 @@ test("a missing price is written on the receipt itself", () => {
   assert.doesNotMatch(receiptText(receipt), /Total/);
 });
 
+test("a price that waits for a choice is not on the receipt as a sum", () => {
+  const receipt = receiptFor("beras 5kg 70rb\n1 kopi goceng");
+  assert.deepEqual(receipt.lines[0], { name: "beras", detail: "5 kg", amount: "harga belum jelas" });
+  assert.match(receiptText(receipt), /5 kg beras = harga belum jelas/);
+  assert.match(receiptText(receipt), /\*Baru terhitung: Rp 5\.000 \(belum lengkap\)\*/);
+});
+
 test("a price for all is written as such", () => {
   const order = readChat(createOrder(), "3 risol = 10rb");
   const receipt = buildReceipt(order, { shop: "", buyer: "", date: DATE });

@@ -12,6 +12,9 @@ export const COUNT_UNITS = words(`
 // A size when something else is counted: "2 beras 5kg".
 export const WEIGHTS = words("kg kilo kilogram ons liter ltr meter mtr");
 
+// "beras 5kg 70rb": per kilo, or for the whole sack? Neither is the usual reading.
+export const SOLD_BY_AMOUNT = words("kg kilo kilogram kilogramm ons liter ltr");
+
 // These may be halves: "1,5 kg", "1/2 lusin".
 export const DIVISIBLE = new Set([...WEIGHTS, "lusin", "lsn", "porsi", "loyang"]);
 

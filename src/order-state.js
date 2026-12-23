@@ -96,11 +96,15 @@ function mergeFee(base, parsed, kind) {
   return before && (before.source === now.source || before.source === null) ? before : now;
 }
 
-/** What one row costs, or null while its price or quantity is missing. */
-export function rowAmount({ qty, price, basis }) {
-  if (price === null || !(qty > 0)) return null;
+/** What one row costs, or null while its price, quantity or the choice "each or for all" is missing. */
+export function rowAmount(row) {
+  const { qty, price, basis } = row;
+  if (price === null || !(qty > 0) || needsChoice(row)) return null;
   return basis === "total" ? price : Math.round(qty * price);
 }
+
+/** "beras 5kg 70rb": there is a price, but only the seller knows whether it is per kilo. */
+export const needsChoice = ({ qty, price, basis }) => basis === null && price !== null && qty > 0 && qty !== 1;
 
 export const isBlank = (row) => !row.name.trim() && row.price === null && !row.question;
 
@@ -139,12 +143,13 @@ export function describeProblems(order) {
 function describeMissing({ missing, missingFees }) {
   const names = [...missing.map((row) => row.name.trim() || "barang tanpa nama"), ...missingFees.map((kind) => FEE_NAMES[kind])];
   if (names.length === 1) {
+    if (missing.some(needsChoice)) return `harga ${names[0]} belum dipilih, per ${missing[0].unit} atau untuk semua`;
     const isPriced = missing.length === 1 && missing[0].price !== null;
     return `${names[0]} belum ada ${isPriced ? "jumlahnya" : missingFees.length === 1 && missingFees[0] !== "shipping" ? "angkanya" : "harganya"}`;
   }
   const others = missingFees.map((kind) => FEE_NAMES[kind]).join(" dan ");
   if (missing.length === 0) return `${others} belum ada angkanya`;
-  return `${missing.length} barang${others ? ` dan ${others}` : ""} belum ada harganya`;
+  return `${missing.length} barang${others ? ` dan ${others}` : ""} belum ${missing.some(needsChoice) ? "jelas" : "ada"} harganya`;
 }
 
 function describeSenders({ senders, sender }) {

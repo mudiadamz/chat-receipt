@@ -23,6 +23,29 @@ test("each, or for all", () => {
   assert.equal(summarize(order).total, 5_000);
 });
 
+test("beras 5kg 70rb counts only after a choice: per kilo or for all", () => {
+  const order = read("beras 5kg 70rb\n1 kopi goceng");
+  const [rice] = order.rows;
+  assert.equal(rowAmount(rice), null);
+  assert.deepEqual([summarize(order).isComplete, summarize(order).total], [false, 5_000]);
+  assert.equal(describeProblems(order), "Belum lengkap: harga beras belum dipilih, per kg atau untuk semua.");
+  rice.basis = "total";
+  assert.deepEqual([summarize(order).isComplete, summarize(order).total, describeProblems(order)], [true, 75_000, ""]);
+  rice.basis = "each";
+  assert.deepEqual([summarize(order).isComplete, summarize(order).total, describeProblems(order)], [true, 355_000, ""]);
+});
+
+test("a choice between per kilo and for all is not needed for one kilo", () => {
+  const order = read("beras 5kg 70rb");
+  order.rows[0].qty = 1;
+  assert.deepEqual([summarize(order).isComplete, summarize(order).total], [true, 70_000]);
+});
+
+test("several prices to choose are named together", () => {
+  assert.equal(describeProblems(read("beras 5kg 70rb\ntelur 2kg 28rb")), "Belum lengkap: 2 barang belum jelas harganya.");
+  assert.equal(describeProblems(read("beras 5kg 70rb\n3 risol")), "Belum lengkap: 2 barang belum jelas harganya.");
+});
+
 test("discount, percent discount, down payment and what remains", () => {
   const order = read("2 risol 5rb\nongkir 10rb\ndiskon 2rb\nDP 5rb");
   const summary = summarize(order);

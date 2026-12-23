@@ -72,7 +72,7 @@ test("a list number only counts as one when the list starts at 1", () => {
 });
 
 test("each or for all: shown as unclear only when it is", () => {
-  for (const text of ["2 risol 5rb", "risol 2 5rb", "2x risol 5rb", "2 kg telur 28rb"]) {
+  for (const text of ["2 risol 5rb", "risol 2 5rb", "2x risol 5rb", "2 beras 5kg 70rb", "1/2 kg ayam 40rb"]) {
     const item = onlyItem(text);
     assert.deepEqual([item.basis, item.basisIsClear], ["each", false], text);
   }
@@ -86,6 +86,28 @@ test("each or for all: shown as unclear only when it is", () => {
     const item = onlyItem(text);
     assert.deepEqual([item.price, item.basis, item.basisIsClear], [10_000, "total", true], text);
   }
+});
+
+test("a price behind more than one kilo or litre is per kilo or for all: no usual reading", () => {
+  const cases = [
+    ["beras 5kg 70rb", 70_000], ["telur 2kg 28rb", 28_000], ["2 kg telur 28rb", 28_000], ["beras 5 kilo 70.000", 70_000],
+    ["1,5 kg ayam 60rb", 60_000], ["minyak 2 liter 35rb", 35_000], ["cabe 3 ons 15000", 15_000],
+  ];
+  for (const [text, price] of cases) {
+    const item = onlyItem(text);
+    assert.deepEqual([item.price, item.basis, item.basisIsClear], [price, null, false], text);
+  }
+  for (const text of ["1 kg telur 14rb", "telur 1kg 14rb", "telur 2kg @14rb", "telur 2kg 14rb/kg", "telur 2 kg 14rb per kilo", "telur 2kg 14rb perkilo",
+    "telur 2kg x 14rb", "telur 2kg 14rb = 28rb"]) {
+    const item = onlyItem(text);
+    assert.deepEqual([item.name, item.price, item.basis, item.basisIsClear], ["telur", 14_000, "each", true], text);
+  }
+  for (const text of ["telur 2kg = 28rb", "telur 2kg total 28rb"]) {
+    const item = onlyItem(text);
+    assert.deepEqual([item.price, item.basis, item.basisIsClear], [28_000, "total", true], text);
+  }
+  assert.deepEqual([onlyItem("beras 5kg").price, onlyItem("beras 5kg").basis], [null, "each"]);
+  assert.deepEqual(brief(onlyItem("telur 1kg 28.000")), [1, "", "telur 1kg", 28_000]);
 });
 
 test("an item without a price is kept with an empty price", () => {

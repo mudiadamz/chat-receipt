@@ -164,6 +164,8 @@ function joinTokens(tokens, text) {
     } else if ((token.type === "slash" || /^per$/i.test(token.text)) && nextWord && COUNT_UNITS.has(nextWord)) {
       joined.push(make("per", text, token.start, next.end, { unit: nextWord }));
       i++;
+    } else if (token.type === "word" && /^per./i.test(token.text) && COUNT_UNITS.has(token.text.toLowerCase().slice(3))) {
+      joined.push(make("per", text, token.start, token.end, { unit: token.text.toLowerCase().slice(3) })); // "14rb perkilo"
     } else if (token.type === "slash" || token.type === "dash") {
       // Between numbers it is a range, a date or a phone number; elsewhere it is only a line.
       if (isNumeric(last) && isNumeric(next)) joined.push({ ...token, type: "bad" });

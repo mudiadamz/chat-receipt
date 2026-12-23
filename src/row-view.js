@@ -1,7 +1,7 @@
 // One item on the page: name, quantity, price, and the choice "each or for all".
 import { button, element, setValue, showQuestion } from "./dom.js";
 import { formatNumber, formatQuantity, readPrice, readQuantity } from "./format.js";
-import { rowAmount } from "./order-state.js";
+import { needsChoice, rowAmount } from "./order-state.js";
 
 const COMMON_PRICES = [5_000, 10_000, 15_000, 20_000];
 const asOptions = (prices) => prices.map((value) => ({ label: formatNumber(value), value }));
@@ -31,7 +31,7 @@ export function createRowView(row, handlers) {
   const node = element("li", { className: "row" },
     element("div", { className: "line" }, name, remove),
     element("div", { className: "line" }, quantity, unit, price, amount),
-    basis, question, note);
+    question, basis, note);
 
   function choose(value) {
     row.basis = value;
@@ -39,7 +39,7 @@ export function createRowView(row, handlers) {
   }
 
   function pick(value) {
-    Object.assign(row, { price: value, question: null, basisIsClear: true, fromMemory: false });
+    Object.assign(row, { price: value, question: null, basisIsClear: row.basis !== null, fromMemory: false });
     price.value = formatNumber(value);
     handlers.onpriced(row);
     handlers.onnext(row);
@@ -82,8 +82,8 @@ export function createRowView(row, handlers) {
     setValue(name, row.name);
     setValue(quantity, row.qty === null ? quantity.value : formatQuantity(row.qty));
     setValue(price, row.price === null ? row.question?.text ?? "" : formatNumber(row.price));
-    unit.textContent = `${row.unit} ${row.basis === "total" ? "semuanya" : "x"}`.trim();
-    price.setAttribute("aria-label", row.basis === "total" ? `Harga semua ${label}` : `Harga satu ${label}`);
+    unit.textContent = `${row.unit} ${row.basis === "total" ? "semuanya" : needsChoice(row) ? "" : "x"}`.trim();
+    price.setAttribute("aria-label", needsChoice(row) ? `Harga ${label}` : row.basis === "total" ? `Harga semua ${label}` : `Harga satu ${label}`);
     remove.setAttribute("aria-label", `Hapus ${label}`);
     amount.textContent = cost === null ? "" : formatNumber(cost);
     node.classList.toggle("is-missing", row.price === null);
@@ -101,6 +101,7 @@ export function createRowView(row, handlers) {
   }
 
   function ask(isFirstMissing) {
+    if (needsChoice(row)) return { text: `${formatNumber(row.price)} itu per ${row.unit}, atau untuk semuanya?` };
     if (row.price !== null) return {};
     if (row.question?.options.length > 1) return { text: `“${row.question.text}” itu berapa?`, options: asOptions(row.question.options) };
     if (row.question?.options.length === 1) return { text: `“${row.question.text}” maksudnya ini?`, options: asOptions(row.question.options) };

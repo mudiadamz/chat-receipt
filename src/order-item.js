@@ -2,7 +2,7 @@
 // whenever a second reading is possible; the caller then shows the piece as unread.
 import { hasNumberWord } from "./number-words.js";
 import { isFiller, readValue } from "./order-tokens.js";
-import { ASKING, DAY_WORDS, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT } from "./order-words.js";
+import { ASKING, DAY_WORDS, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT, SOLD_BY_AMOUNT } from "./order-words.js";
 
 // One letter per token (a run of words is one W), so that the shape of a piece is a string.
 const LETTER = { name: "W", number: "N", price: "P", times: "X", at: "A", equals: "E", per: "S", bad: "B", percent: "B" };
@@ -31,6 +31,7 @@ export function readItems(tokens, text) {
 }
 
 const isBigNumber = (part) => part.type === "number" && !part.unit && part.value >= 1_000;
+const isSeveralKilos = ({ value, unit }) => value > 1 && SOLD_BY_AMOUNT.has(unit);
 
 // Neighbouring words become one name part, without "halo kak mau pesan" and "ya kak".
 function groupNames(tokens, text) {
@@ -82,7 +83,9 @@ function readItem(parts, text) {
 
   if (prices.length === 2) prices = withoutSize(prices, sizes);
   // "2 beras 5kg": something else is counted, so the weight is part of the name.
-  if (numbers.length === 2 && Boolean(numbers[0].isWeight) !== Boolean(numbers[1].isWeight)) {
+  // In "beras 5kg 70.000" the other number is the price, and what it is for must be asked.
+  const isAsked = prices.length === 0 && numbers.some(isBigNumber) && numbers.some(isSeveralKilos);
+  if (numbers.length === 2 && !isAsked && Boolean(numbers[0].isWeight) !== Boolean(numbers[1].isWeight)) {
     const size = numbers.find((part) => part.isWeight);
     if (text.slice(0, size.start).trim() !== "") {
       sizes.push(size);
@@ -112,10 +115,9 @@ function readItem(parts, text) {
   if (!isTotal && parts.some((part) => part.type === "equals")) return null;
   const isEach = parts.some((part) => part.type === "at" || part.type === "per") || isMultiplied(parts, count, price);
   if (isTotal && isEach) return null;
-  return {
-    ...base, ...readAnswer(price), basis: isTotal ? "total" : "each",
-    basisIsClear: base.basisIsClear || isTotal || isEach,
-  };
+  const basisIsClear = base.basisIsClear || isTotal || isEach;
+  const basis = isTotal ? "total" : !basisIsClear && isSeveralKilos(count) ? null : "each";
+  return { ...base, ...readAnswer(price), basis, basisIsClear };
 }
 
 // "banner 2x1 meter 50rb"

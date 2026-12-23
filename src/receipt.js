@@ -1,9 +1,10 @@
 // The receipt as plain data. The picture and the text for WhatsApp are both made
 // from it, so they can never show different numbers.
 import { formatDate, formatNumber, formatQuantity } from "./format.js";
-import { rowAmount, summarize } from "./order-state.js";
+import { needsChoice, rowAmount, summarize } from "./order-state.js";
 
 const NO_PRICE = "belum ada harga";
+const noAmount = (row) => (needsChoice(row) ? "harga belum jelas" : NO_PRICE);
 
 /** @param {{shop: string, buyer: string, date: Date}} details */
 export function buildReceipt(order, { shop, buyer, date }) {
@@ -37,7 +38,7 @@ function receiptLine(row) {
   let detail = `${count} x ${formatNumber(row.price ?? 0)}`;
   if (amount === null) detail = row.unit ? count : `${count} buah`;
   else if (row.basis === "total") detail = `${row.unit ? count : `${count} buah`}, harga semuanya`;
-  return { name: row.name.trim() || "Barang", detail, amount: amount === null ? NO_PRICE : formatNumber(amount) };
+  return { name: row.name.trim() || "Barang", detail, amount: amount === null ? noAmount(row) : formatNumber(amount) };
 }
 
 /** The same receipt as text, with the *bold* marks of WhatsApp. */
@@ -60,7 +61,7 @@ function textLine(row) {
   const amount = rowAmount(row);
   const count = formatQuantity(row.qty ?? 0);
   const what = `${count} ${row.unit || "x"} ${row.name.trim() || "Barang"}`;
-  if (amount === null) return `${what} = ${NO_PRICE}`;
+  if (amount === null) return `${what} = ${noAmount(row)}`;
   const each = row.basis === "each" && row.qty !== 1 ? ` @ ${formatNumber(row.price)}` : "";
   return `${what}${each} = ${formatNumber(amount)}`;
 }
