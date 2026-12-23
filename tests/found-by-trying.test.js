@@ -82,6 +82,28 @@ test("a postcode is not a price", () => {
   }
 });
 
+test("a line that is only a place and its postcode is shown, not counted", () => {
+  for (const text of ["Bandung 40100", "bandung 40100", "Kota Bandung 40100", "Kab. Bandung 40300", "Bandung, 40100", "Bandung: 40100",
+    "Jakarta Selatan 12100", "Bandung, Jawa Barat 40100", "Jawa Barat 40100", "Jabar 40100", "Bandung Jawa Barat Indonesia 40100",
+    "DKI Jakarta 10100", "Sleman, DI Yogyakarta 55500", "Garut 44100", "Bandung 40100 ya kak", "di Bandung 40100", "kode pos 40100", "Bandung kodepos 40100",
+    "Nusa Tenggara Barat 83100"]) {
+    const order = read(text);
+    assert.deepEqual([rows(text), unread(text), order.unread[0]?.reason], [[], [text], "number"], text);
+  }
+  assert.deepEqual([rows("2 risol 5rb, Bandung 40100"), unread("2 risol 5rb, Bandung 40100")], [[[2, "risol", 5_000]], ["Bandung 40100"]]);
+  assert.deepEqual([total("2 risol 5rb\nBandung 40100\nongkir 10rb"), unread("2 risol 5rb\nBandung 40100\nongkir 10rb")], [20_000, ["Bandung 40100"]]);
+});
+
+test("items with a bare price stay items, also with a place in the name", () => {
+  const items = [["risol 40000", "risol", 40_000], ["kopi 15000", "kopi", 15_000], ["Ayam geprek 25500", "Ayam geprek", 25_500],
+    ["nasi padang 25000", "nasi padang", 25_000], ["kopi aceh 40100", "kopi aceh", 40_100], ["Bandung 40.100", "Bandung", 40_100],
+    ["Bandung 40rb", "Bandung", 40_000], ["Bandung 5000", "Bandung", 5_000], ["Bandung 140100", "Bandung", 140_100],
+    ["palu 35000", "palu", 35_000], ["ambon 20000", "ambon", 20_000], ["gula jawa 18000", "gula jawa", 18_000], ["jawa 18000", "jawa", 18_000]];
+  for (const [text, name, price] of items) assert.deepEqual([rows(text), unread(text)], [[[1, name, price]], []], text);
+  assert.deepEqual(rows("2 Bandung 40100"), [[2, "Bandung", 40_100]]);
+  assert.equal(read("ongkir Bandung 40000").shipping.value, 40_000);
+});
+
 test("money that comes off is never added", () => {
   for (const text of ["cashback 5rb", "korting 5rb"]) assert.equal(read(text).discount?.value, 5_000, text);
   for (const text of ["potong 5rb", "minus 5rb", "lebih 5rb simpan aja", "refund 5rb", "utang 5rb"]) {

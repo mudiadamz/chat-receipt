@@ -7,6 +7,7 @@ import { cleanLine, isFiller, normalize, tokenize } from "./order-tokens.js";
 import {
   ALREADY_IN, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
 } from "./order-words.js";
+import { isPlaceWithPostcode } from "./place.js";
 import { FEES, alone, findFee, splitLine } from "./split-line.js";
 import { joinTwoLines } from "./two-lines.js";
 
@@ -133,6 +134,7 @@ function readPiece(source, context, order) {
   if (!hasNumber) return readWithoutNumber({ source, text, tokens, words, isListed }, order);
   if (text.includes("~") || words.some((word) => NOT_AN_ITEM.has(word)) || /g(?:a|ak)\s+jadi/i.test(text)) return "number";
   if (isPlace && tokens.filter((token) => token.type === "number" || token.type === "price").length < 2) return "number";
+  if (isPlaceWithPostcode(tokens)) return "number";
   const items = readItems(tokens, text);
   if (!items) return readBeforeTotal(source, context, order) ? null : "number";
   order.items.push(...items.map((item) => ({ ...item, source })));

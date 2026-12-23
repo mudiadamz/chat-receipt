@@ -1,6 +1,6 @@
 {
   "name": "chat-receipt",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Paste an order chat, get a receipt picture. Static page, no dependencies.",
   "private": true,
   "type": "module",
