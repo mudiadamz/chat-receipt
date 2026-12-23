@@ -1,6 +1,7 @@
 // The order on the page: what was read from the chat plus what was changed by hand.
 import { formatNumber } from "./format.js";
 import { parseOrder } from "./parse-order.js";
+import { fromIso, readPickup, toIso } from "./pickup.js";
 
 const FEES = ["shipping", "discount", "deposit"];
 
@@ -8,6 +9,8 @@ export function createOrder() {
   return {
     text: "", sender: null, senders: [], rows: [], unread: [], shipping: null, discount: null, deposit: null,
     statedTotals: [], buyer: "", isBuyerTyped: false, ignored: new Set(),
+    pickup: null, pastedOn: null, // the day the chat came in: "besok" counts from there
+    listId: null, // the order in the list that is being corrected
   };
 }
 
@@ -19,9 +22,9 @@ export const createFee = (value) => ({ value, percent: null, question: null, sou
  * keep their row, with everything edited in it.
  * @param {object} previous the order so far
  * @param {string} text the whole chat
- * @param {{sender?: string, memory?: {get: Function}}} options sender: a name, "" for everyone, undefined for no choice yet
+ * @param {{sender?: string, memory?: {get: Function}, now?: Date}} options sender: a name, "" for everyone, undefined for no choice yet
  */
-export function readChat(previous, text, { sender = previous.sender, memory } = {}) {
+export function readChat(previous, text, { sender = previous.sender, memory, now = new Date() } = {}) {
   const base = isAnotherOrder(previous.text, text) ? createOrder() : previous;
   const chosen = base === previous ? sender : null;
   const parsed = parseOrder(text, { sender: chosen });
@@ -40,7 +43,18 @@ export function readChat(previous, text, { sender = previous.sender, memory } = 
     buyer: base.isBuyerTyped ? base.buyer : guessBuyer(parsed.senders, chosen),
   };
   for (const kind of FEES) order[kind] = mergeFee(base, parsed, kind);
+  order.pastedOn = text.trim() ? base.pastedOn ?? toIso(now) : null;
+  order.pickup = mergePickup(base, order, now);
   return order;
+}
+
+function mergePickup(base, { text, sender, pastedOn }, now) {
+  if (base.pickup?.source === null) return base.pickup; // typed by hand
+  // Something new under a chat from an earlier day: its "besok" may count from then or from today.
+  const days = text === base.text ? [fromIso(pastedOn) ?? now] : [fromIso(pastedOn) ?? now, now];
+  const [first, second = first] = days.map((day) => readPickup(text, { sender, now: day }));
+  if (!first || base.ignored.has(`pickup|${first.source}`)) return null;
+  return first.date === second?.date ? first : base.pickup?.source === first.source ? base.pickup : null;
 }
 
 /** Add a row by hand. It stays when the text changes, until another order is pasted. */

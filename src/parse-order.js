@@ -53,10 +53,11 @@ function readAlone(line) {
   return order;
 }
 
-// Lines without the sender and the bullet or list number in front.
-function readLines(text, senders) {
+// Lines without the sender and the bullet or list number in front. `stamp` is the day and time of a copied message.
+export function readLines(text, senders) {
   const lines = [];
   let sender = null;
+  let stamp = null;
   let expected = 1;
   let isAfterBlank = false;
   for (const raw of text.split(/\r\n|[\n\r\u2028\u2029]/)) {
@@ -65,6 +66,7 @@ function readLines(text, senders) {
     if (copied) {
       sender = copied[1].trim();
       if (!senders.includes(sender)) senders.push(sender);
+      stamp = copied[0].slice(0, copied[0].lastIndexOf(copied[1]));
       line = line.slice(copied[0].length).trim();
     }
     if (!line) {
@@ -83,7 +85,7 @@ function readLines(text, senders) {
     } else if (bullet) {
       marker = bullet[0];
     }
-    lines.push({ text: line.slice(marker.length), sender, isListed: marker !== "", isNumbered: Boolean(numbered), isUnclear, isAfterBlank });
+    lines.push({ text: line.slice(marker.length), sender, stamp, isListed: marker !== "", isNumbered: Boolean(numbered), isUnclear, isAfterBlank });
     isAfterBlank = false;
   }
   return lines;
