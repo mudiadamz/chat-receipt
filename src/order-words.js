@@ -5,20 +5,31 @@ const words = (text) => new Set(text.trim().split(/\s+/));
 // Counted things: "2 box risol", "3 pcs".
 export const COUNT_UNITS = words(`
   pcs pc pce biji bj buah bh bks bungkus bgks box bok dus kotak ktk porsi prs pack pak pax pkt paket cup gelas gls
-  botol btl toples loyang potong ptg lembar lbr ikat ekor ekr lusin kodi set mangkok mangkuk piring tusuk sachet
+  botol btl toples loyang potong ptg lembar lbr ikat ekor ekr lusin kodi set mangkok mangkuk piring lsn prsi unit tangkai renceng pouch jar keping tusuk sachet
   renteng karton rim kantong plastik tray slop kaleng butir btr batang btg roll pasang psg sisir tandan buket slice
   kg kilo kilogram kilogramm ons liter ltr meter mtr`);
 
-// May be halves ("1,5 kg"), and turn into a size when something else is counted ("2 beras 5kg").
-export const MEASURES = words("kg kilo kilogram ons liter ltr meter mtr lusin porsi loyang");
+// A size when something else is counted: "2 beras 5kg".
+export const WEIGHTS = words("kg kilo kilogram ons liter ltr meter mtr");
+
+// These may be halves: "1,5 kg", "1/2 lusin".
+export const DIVISIBLE = new Set([...WEIGHTS, "lusin", "lsn", "porsi", "loyang"]);
 
 // These mean the same as no unit at all: "3 pcs risol" is "3 risol".
 export const PLAIN_UNITS = words("pcs pc pce biji bj buah bh");
 
+// Different spellings of one unit, to compare "2 kg" with "28rb/kilo".
+export const SAME_UNIT = new Map([
+  ["kilo", "kg"], ["kilogram", "kg"], ["ltr", "liter"], ["mtr", "meter"], ["bks", "bungkus"], ["bgks", "bungkus"],
+  ["bok", "box"], ["dus", "box"], ["kotak", "box"], ["ktk", "box"], ["prs", "porsi"], ["prsi", "porsi"], ["pak", "pack"], ["pkt", "paket"],
+  ["gls", "gelas"], ["cup", "gelas"], ["btl", "botol"], ["ptg", "potong"], ["lbr", "lembar"], ["ekr", "ekor"],
+  ["lsn", "lusin"], ["btr", "butir"], ["btg", "batang"], ["psg", "pasang"], ["mangkuk", "mangkok"],
+]);
+
 // A number with one of these is a size or a variant, so it belongs to the name.
 export const SIZE_UNITS = words(`
-  ml cc g gr gram grm cm mm m inch inci oz l watt rasa warna lapis tingkat susun sisi in1 up`);
-export const NUMBER_BELONGS_AFTER = words("isi level lv lvl no size ukuran uk type tipe seri varian grade ply umur");
+  ml cc g gr gram grm cm mm m inch inci oz l watt rasa warna lapis tingkat susun sisi in1 up tahun thn th bulan bln`);
+export const NUMBER_BELONGS_AFTER = words("isi level lv lvl no size ukuran uk type tipe seri varian grade ply ke");
 
 // "2 buah naga" is dragon fruit, not two pieces of dragon.
 export const FRUIT_AFTER_BUAH = words("naga potong campur segar beku pir apel mangga");
@@ -31,7 +42,7 @@ export const FILLER = words(`
   dongs ya yah y iya nya deh dah aja saja aj sih nih ini itu dulu juga jg lagi lg sekalian sama dan plus tambah tambahin
   tambahan nambah trus terus lalu untuk utk buat please pls makasih thanks ok oke siap dgn dengan yang yg mohon boleh
   bisa jadi list berikut harga harganya hrg seharga ambil masing satuan semua semuanya sebesar rupiah sebanyak bs
-  assalamualaikum`);
+  assalamualaikum p udah sudah udh sdh eh oh wah minumnya minumannya makannya makanannya`);
 
 // Everything before the last of these goes: "Rina mau pesan 2 risol".
 export const ORDER_VERBS = words("pesan pesen psn order beli mau mo minta mnta tambah tambahin nambah ambil");
@@ -43,21 +54,27 @@ export const DAY_WORDS = words(`
 // After an item these start another sentence: "2 risol 5rb kirim jam 10".
 export const TAIL_WORDS = words(`
   kirim kirimnya kirimin dikirim antar anter antarnya diantar dianter diambil diambilnya ambilnya buat untuk utk jam
-  pukul tgl tanggal alamat alamatnya jl jln nanti besok bsk lusa catatan note nb nanya bayar bayarnya transfer tf trf`);
+  pukul tgl tanggal alamat alamatnya jl jln nanti besok bsk lusa catatan note nb nanya bayar bayarnya transfer tf trf sisa sisanya`);
 
 // With one of these, a number is not about an item, so the line goes to the reader.
 export const NOT_AN_ITEM = words(`
   jam pukul tgl tanggal rt rw jl jln jalan gg gang blok blk telp telpon telepon hp wa nohp rek rekening norek transfer
   trf tf ditransfer transferan bayar dibayar bayarnya uang uangnya duit duitnya kembalian kembaliannya kembali orang org
   bca bri bni bsi mandiri gopay ovo dana shopeepay qris alamat alamatnya lantai kamar meja batal batalin cancel dicancel
-  ganti diganti ubah diubah tukar kurangi dikurangi kurangin sisa sisanya termasuk include incl trmsk tahun thn menit mnt
-  km berapa brp budget bajet nomor nomer kemarin kmrn gajadi gakjadi maksimal minimal max kembaliin lunas`);
+  ganti diganti ubah diubah tukar kurangi dikurangi kurangin sisa sisanya termasuk include incl trmsk menit mnt
+  km berapa brp budget bajet nomor nomer kemarin kmrn gajadi gakjadi maksimal minimal max kembaliin lunas lebih lebihnya
+  kelebihan minus refund utang hutang utangnya titip poin gratis bonus
+  bukan kalau kalo klo`);
+
+// Where to bring it. The numbers behind these on the same line are house numbers and postcodes.
+export const PLACE_WORDS = words(`
+  kirim kirimnya kirimin dikirim antar anter diantar dianter alamat alamatnya jl jln jalan rt rw gg gang blok kodepos ke`);
 
 // Asking, not ordering, unless the line also says how many.
 export const ASKING = words("ada masih adakah apa apakah kah gimana kapan");
 
 export const GREETINGS = words(`
-  halo hallo hai hay hi hello permisi punten selamat pagi siang sore malam malem met assalamualaikum assalamu'alaikum
+  halo hallo hai hay hi hello permisi punten selamat pagi siang sore malam malem met p assalamualaikum assalamu'alaikum
   asalamualaikum waalaikumsalam salam ass`);
 
 // A line without a number is only talk when one of these is in it ...
@@ -71,20 +88,21 @@ export const TALK_ANYWHERE = words(`
 export const TALK_FIRST = words(`
   yang yg jangan jgn tanpa gak ga gk nggak ngga enggak tidak tdk kalau kalo klo pakai pake udah sudah sdh dah belum blm
   cukup segitu itu ini ok oke okay okey okee siap sip baik noted ada masih nanti besok bsk lusa hari nama ke di dari
-  sama2 sama-sama biar supaya karena soalnya semuanya semua mohon untuk utk buat rumah rumahnya`);
+  sama2 sama-sama biar supaya karena soalnya semuanya semua mohon untuk utk buat rumah rumahnya sisa sisanya tulis
+  tulisan tulisannya ucapan ucapannya less pesanan orderan`);
 
 export const GOLD_OR_SCREEN = words("emas gold karat kadar tv layar monitor led kamera cctv video");
 
 // "kue2", "masing2": a 2 that doubles the word, not a quantity.
 export const DOUBLED = words(`
-  masing2 sama2 macam2 macem2 hati2 kira2 buru2 bareng2 pagi2 malam2 anak2 ibu2 bapak2 teman2 temen2 satu2 tiba2`);
+  masing2 sama2 macam2 macem2 hati2 kira2 buru2 bareng2 pagi2 malam2 anak2 ibu2 bapak2 teman2 temen2 satu2 tiba2 onde2 gado2 oleh2 agar2 ote2`);
 
 export const PER_ONE = words("masing masing-masing masing2 satuan satuannya each ea");
-export const FOR_ALL = words("total totalnya semua semuanya jadi jadinya jumlah jumlahnya");
-export const TOTAL_WORDS = words("total totalnya jumlah jumlahnya jadi jadinya semua semuanya subtotal grand belanja belanjaan");
+export const FOR_ALL = words("total totalnya semua semuanya jadi jadinya jumlah jumlahnya dapat dapet dpt");
+export const TOTAL_WORDS = words("total totalnya jumlah jumlahnya jadi jadinya semua semuanya subtotal grand belanja belanjaan sisa sisanya");
 
-export const SHIPPING = /(?:ongkirnya|ongkir|onkir|ongkos(?:\s+(?:kirim|antar|kurir)(?:nya)?)?|(?:biaya|biaya\s+jasa)\s+(?:kirim|antar|pengiriman|kurir)(?:nya)?)/;
-export const DISCOUNT = /(?:diskon(?:nya)?|discount|disc|potongan(?:nya)?|voucher)/;
+export const SHIPPING = /(?:(?:gratis|free|bebas|tanpa)\s+)?(?:ongkirnya|ongkir|onkir|ongkos(?:\s+(?:kirim|antar|kurir)(?:nya)?)?|(?:biaya|biaya\s+jasa)\s+(?:kirim|antar|pengiriman|kurir)(?:nya)?)/;
+export const DISCOUNT = /(?:cashback|korting|diskon(?:nya)?|discount|disc|potongan(?:nya)?|voucher)/;
 export const DEPOSIT = /(?:dp(?:nya)?|uang\s+muka|down\s+payment|panjar)/;
 export const FREE = /(?:gratis|free|tanpa|bebas|g(?:a|ak)\s+pak[ae]i?|nggak\s+pak[ae]i?|berapa|brp)/;
 export const ALREADY_IN = /(?:termasuk|include|incl|trmsk|(?:udah|sudah|sdh|udh)\s+(?:sama|sm|dengan|dgn|plus))/;

@@ -7,7 +7,7 @@ const FEES = ["shipping", "discount", "deposit"];
 export function createOrder() {
   return {
     text: "", sender: null, senders: [], rows: [], unread: [], shipping: null, discount: null, deposit: null,
-    statedTotal: null, buyer: "", ignored: new Set(),
+    statedTotals: [], buyer: "", ignored: new Set(),
   };
 }
 
@@ -32,7 +32,7 @@ export function readChat(previous, text, { sender = previous.sender, memory } = 
     .filter((item) => !base.ignored.has(item.key))
     .map((item) => known.get(item.key) ?? createRow(item, memory));
   const order = {
-    ...base, text, sender: chosen, senders: parsed.senders, statedTotal: parsed.statedTotal,
+    ...base, text, sender: chosen, senders: parsed.senders, statedTotals: parsed.statedTotals,
     rows: [...rows, ...base.rows.filter((row) => row.isManual)],
     unread: parsed.unread
       .map((entry) => ({ ...entry, key: uniqueKey(`unread|${entry.text}`) }))
@@ -126,12 +126,13 @@ export function describeProblems(order) {
   const summary = summarize(order);
   const unread = order.unread.length > 0 ? `${order.unread.length} tulisan belum kebaca` : "";
   if (summary.rows.length === 0) return unread ? `Belum ada barangnya, dan ${unread}.` : "Belum ada barangnya.";
+  const senders = describeSenders(order);
+  if (senders) return `Cek dulu: ${senders}.`;
   if (!summary.isComplete) {
     const missing = describeMissing(summary);
     return `Belum lengkap: ${missing}${unread ? `, dan ${unread}` : ""}.`;
   }
-  const problem = unread
-    || describeSenders(order) || describeRepeated(summary.rows) || describeTotals(order, summary);
+  const problem = unread || describeRepeated(summary.rows) || describeTotals(order, summary);
   return problem ? `Cek dulu: ${problem}.` : "";
 }
 
@@ -161,9 +162,12 @@ function describeRepeated(rows) {
   return repeated ? `${repeated.name} tertulis ${repeated.count} kali, jangan sampai dobel` : "";
 }
 
-function describeTotals({ statedTotal }, { goods, total, remainder, discount }) {
+function describeTotals({ statedTotals }, { rows, goods, total, remainder, discount }) {
   if (total < 0 || discount > goods) return "diskonnya lebih besar dari belanjanya";
   if (remainder !== null && remainder < 0) return "DP-nya lebih besar dari totalnya";
-  if (statedTotal === null || [total, goods].includes(statedTotal)) return "";
-  return `di chat tertulis total ${formatNumber(statedTotal)}, hitungan di sini ${formatNumber(total)}`;
+  const stated = statedTotals.findLast((value) => ![total, goods, remainder].includes(value));
+  if (stated === undefined) return "";
+  const sentence = `di chat tertulis total ${formatNumber(stated)}, hitungan di sini ${formatNumber(total)}`;
+  const saving = rows.reduce((sum, row) => sum + (row.basisIsClear ? 0 : rowAmount(row) - rowAmount({ ...row, basis: "total" })), 0);
+  return saving > 0 && total - saving === stated ? `${sentence}. Mungkin harganya sudah untuk semua` : sentence;
 }

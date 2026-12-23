@@ -1,7 +1,7 @@
 // Read the tokens of one piece as an item: name, quantity, price. Returns null
 // whenever a second reading is possible; the caller then shows the piece as unread.
 import { hasNumberWord, isFiller, readValue } from "./order-tokens.js";
-import { ASKING, DAY_WORDS, GOLD_OR_SCREEN, MEASURES, ORDER_VERBS } from "./order-words.js";
+import { ASKING, DAY_WORDS, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT } from "./order-words.js";
 
 // One letter per token (a run of words is one W), so that the shape of a piece is a string.
 const LETTER = { name: "W", number: "N", price: "P", times: "X", at: "A", equals: "E", per: "S", bad: "B", percent: "B" };
@@ -10,6 +10,7 @@ const LETTER = { name: "W", number: "N", price: "P", times: "X", at: "A", equals
 const REPEATED = [
   { whole: /^(?:NX?W(?:X?A?PS?)?){2,}$/, one: /NX?W(?:X?A?PS?)?/g }, // 2 risol 5rb 1 kopi goceng
   { whole: /^(?:WX?NX?(?:A?PS?)?){2,}$/, one: /WX?NX?(?:A?PS?)?/g }, // risol 2 5rb kopi 1 goceng
+  { whole: /^(?:WA?PX?N){2,}$/, one: /WA?PX?N/g }, // risol 5rb 2 kopi goceng 1
   { whole: /^(?:WA?PS?){2,}$/, one: /WA?PS?/g }, // risol 5rb kopi goceng
 ];
 
@@ -64,12 +65,12 @@ function trimName(run, next, tokens) {
   let start = 0;
   let end = words.length;
   while (start < end && isFiller(words[start])) start++;
-  while (end > start && isFiller(words[end - 1]) && !isFish(words, end - 1)) end--;
+  while (end > start && isFiller(words[end - 1]) && !isOneName(words, end - 1)) end--;
   return words.slice(start, end);
 }
 
 // "ikan mas" is carp; "mas" alone is how you address a man.
-const isFish = (words, index) => words[index].text.toLowerCase() === "mas" && words[index - 1]?.text.toLowerCase() === "ikan";
+const isOneName = (words, index) => /^(?:ikan mas|biaya admin)$/i.test(`${words[index - 1]?.text} ${words[index].text}`);
 
 function readItem(parts, text) {
   const names = parts.filter((part) => part.type === "name");
@@ -80,8 +81,8 @@ function readItem(parts, text) {
 
   if (prices.length === 2) prices = withoutSize(prices, sizes);
   // "2 beras 5kg": something else is counted, so the weight is part of the name.
-  if (numbers.length === 2 && Boolean(numbers[0].isMeasure) !== Boolean(numbers[1].isMeasure)) {
-    const size = numbers.find((part) => part.isMeasure);
+  if (numbers.length === 2 && Boolean(numbers[0].isWeight) !== Boolean(numbers[1].isWeight)) {
+    const size = numbers.find((part) => part.isWeight);
     if (text.slice(0, size.start).trim() !== "") {
       sizes.push(size);
       numbers = numbers.filter((part) => part !== size);
@@ -93,15 +94,18 @@ function readItem(parts, text) {
   const count = numbers[0] ?? { value: 1, unit: "" };
   const price = prices[0] ?? null;
   const name = readName([...names, ...sizes], text, count);
-  if (!name.name || hasNumberWord(name.name) || !(count.value > 0)) return null;
-  if (!Number.isInteger(count.value) && !MEASURES.has(count.unit)) return null;
+  if (!name.name || /^potong$/i.test(name.name) || hasNumberWord(name.name) || !(count.value > 0)) return null;
+  if (!Number.isInteger(count.value) && !DIVISIBLE.has(count.unit)) return null;
   if (/(?:^|\s)kurang\s*\d/i.test(text)) return null; // "kopi kurang 1" changes an earlier order
   if (!timesMakesSense(parts, [...numbers, ...prices]) || isQuestion(text, numbers)) return null;
 
+  if (!perMatches(parts, count) || isSizeByNumber(parts, prices)) return null;
+
   const base = { ...name, qty: count.value, price: null, basis: "each", basisIsClear: count.value === 1, question: null };
   if (!price) return parts.some((part) => ["equals", "per", "at"].includes(part.type)) ? null : base;
-  if (prices.length === 2) return readProof(base, prices);
+  if (prices.length === 2) return readProof(base, prices, parts.some((part) => part.type === "per" || part.type === "at"));
   if (price.checks.includes("next_to_number")) return null; // "1 juta 500 ribu", "5rb 100"
+  if (price.checks.includes("bare") && price.value >= 1_000) return null;
 
   const isTotal = parts.some((part, i) => part.type === "equals" && (parts[i + 1]?.start === price.start || parts[i - 1]?.start === price.start));
   if (!isTotal && parts.some((part) => part.type === "equals")) return null;
@@ -113,11 +117,26 @@ function readItem(parts, text) {
   };
 }
 
-// "2 risol 5rb = 10rb": two prices that prove each other.
-function readProof(base, [each, total]) {
+// "banner 2x1 meter 50rb"
+function isSizeByNumber(parts, prices) {
+  return parts.some((part, i) => part.type === "times" && parts[i - 1]?.type === "number" && parts[i + 1]?.type === "number"
+    && ![parts[i - 1], parts[i + 1]].some((number) => prices.some((price) => price.start === number.start)));
+}
+
+// "6 pcs 25rb/box" does not say how many boxes. "masing2 2" is two of each thing named.
+function perMatches(parts, count) {
+  const same = (unit) => (PLAIN_UNITS.has(unit) ? "" : SAME_UNIT.get(unit) ?? unit);
+  return parts.every((part, i) => part.type !== "per"
+    || (part.unit ? !count.unit || same(part.unit) === same(count.unit) : parts[i + 1]?.type !== "number" || isBigNumber(parts[i + 1])));
+}
+
+// "2 risol 5rb = 10rb": two prices that prove each other. The other way round only
+// when it says so, "54rb (18rb/porsi)", because "2 risol 1 juta 500 ribu" also fits by chance.
+function readProof(base, prices, saysEach) {
   const isClear = (price) => price.value !== null && price.checks.every((check) => check === "next_to_number");
-  if (!isClear(each) || !isClear(total) || base.qty * each.value !== total.value) return null;
-  return { ...base, price: each.value, basisIsClear: true };
+  if (!prices.every(isClear)) return null;
+  const [each, all] = prices.map((price) => price.value).sort((a, b) => (saysEach ? a - b : 0));
+  return base.qty * each === all ? { ...base, price: each, basisIsClear: true } : null;
 }
 
 // "kain 5m 20rb" and "kalung emas 18k 500rb": one of the two is a size.
@@ -157,7 +176,8 @@ function smallPrice([first, second], parts) {
 }
 
 function barePrice(part) {
-  const isWhole = part.hasThousands || (part.value >= 1_000 && part.value % 50 === 0);
+  // 12.345 is a price, 40123 looks like a postcode.
+  const isWhole = part.hasThousands || (part.value >= 1_000 && part.value % 100 === 0);
   return { ...part, type: "price", isBare: true, checks: isWhole ? [] : ["bare"] };
 }
 
@@ -178,7 +198,8 @@ export function askPrice(price) {
   return { text: price.text, options: possiblePrices(price) };
 }
 
-function possiblePrices({ value, text, checks }) {
+function possiblePrices({ value, text, checks, options }) {
+  if (options) return options;
   if (checks.includes("unclear_unit")) {
     const number = readValue(text.replace(/^(?:rp\.?|idr)\s*/i, "").replace(/\s*\p{L}+$/u, "")).value;
     return number && /m$/i.test(text) ? [number * 1_000_000, number * 1_000_000_000] : [];
@@ -189,9 +210,17 @@ function possiblePrices({ value, text, checks }) {
 }
 
 function readName(names, text, count) {
-  const name = names.sort((a, b) => a.start - b.start).map((part) => text.slice(part.start, part.end)).join(" ");
-  if (!name && count.unit) return { name: count.unit, unit: "" }; // "2 kotak 5rb"
-  return { name, unit: count.unit ?? "" };
+  const name = names.sort((a, b) => a.start - b.start).map((part) => text.slice(part.start, part.end)).join(" ")
+    .replace(/(\p{L}{4,})nya(?!\p{L})/gu, "$1"); // "risolnya" is the risol from before
+  if (!name && count.unit) return { name: PLAIN_UNITS.has(count.unit) ? "" : count.unit, unit: "" }; // "2 kotak 5rb"
+  return { name: closeBrackets(name), unit: count.unit ?? "" };
+}
+
+// A bracket stays only when its partner is part of the name too.
+function closeBrackets(name) {
+  const opened = name.lastIndexOf("(") > name.lastIndexOf(")");
+  if (opened) return `${name})`;
+  return name.includes(")") && !name.includes("(") ? name.replaceAll(")", "") : name;
 }
 
 // "x" only between a quantity and something it counts.

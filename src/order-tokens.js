@@ -1,8 +1,8 @@
 // Turn one piece of an order line into tokens the parser can reason about.
-import { SLANG, findAmounts } from "./amounts.js";
+import { SLANG, findAmounts, parseAmount } from "./amounts.js";
 import { digitsForWords, hasNumberWord } from "./number-words.js";
 import {
-  COUNT_UNITS, DOUBLED, FILLER, FOR_ALL, FRUIT_AFTER_BUAH, MEASURES, NUMBER_BELONGS_AFTER, PER_ONE, SIZE_UNITS,
+  COUNT_UNITS, DOUBLED, FILLER, FOR_ALL, FRUIT_AFTER_BUAH, NUMBER_BELONGS_AFTER, PER_ONE, SIZE_UNITS, WEIGHTS,
 } from "./order-words.js";
 
 const LETTERS = "[\\p{L}\\p{M}]";
@@ -51,7 +51,7 @@ export function tokenize(text) {
   let index = 0;
   while (index < text.length) {
     if (amounts[0]?.start === index) {
-      const amount = amounts.shift();
+      const amount = readAfterCount(amounts.shift(), text);
       tokens.push({ type: "price", ...amount });
       index = amount.end;
       continue;
@@ -62,6 +62,13 @@ export function tokenize(text) {
     while (amounts[0]?.start < index) amounts.shift(); // swallowed by a longer word
   }
   return joinTokens(tokens, text);
+}
+
+// "hampers 2 250rb": alone, "2 250rb" could be one number. In an order line the 2 is the quantity.
+function readAfterCount(amount, text) {
+  if (amount.value !== null || !/\d $/.test(text.slice(0, amount.start))) return amount;
+  const alone = parseAmount(amount.text);
+  return alone ? { ...amount, value: alone.value, checks: alone.checks } : amount;
 }
 
 const make = (type, text, start, end, more) => ({ type, text: text.slice(start, end), start, end, ...more });
@@ -94,7 +101,7 @@ function readToken(text, start) {
 function readWord(text, start, word) {
   const end = start + word.length;
   const low = word.toLowerCase();
-  if (low === "x") return make("times", text, start, end);
+  if (low === "x" || low === "kali") return make("times", text, start, end);
   if (PER_ONE.has(low)) return make("per", text, start, end);
   if (FOR_ALL.has(low)) return make("equals", text, start, end, { word: low });
   return make("word", text, start, end);
@@ -110,6 +117,9 @@ function isNameWithDigits(low) {
 function readNumber(text, start, raw) {
   const end = start + raw.length;
   const letters = matchAt(GLUED_LETTERS, text, end)?.toLowerCase();
+  if (!letters && /^\d{1,3},\d{3}$/.test(raw)) { // 1,500 is 1.500 to some and one and a half to others
+    return make("price", text, start, end, { value: null, checks: ["unclear_number"], options: [Number(raw.replace(",", ""))] });
+  }
   const token = make("number", text, start, end, readValue(raw));
   if (!letters || COUNT_UNITS.has(letters)) return token.value === null ? { ...token, type: "bad" } : token;
   const whole = end + letters.length;
@@ -148,18 +158,18 @@ function joinTokens(tokens, text) {
       i++;
     } else if (token.type === "number" && last?.type === "word" && NUMBER_BELONGS_AFTER.has(last.text.toLowerCase())) {
       joined[joined.length - 1] = make("word", text, last.start, token.end); // level 3
-    } else if (token.type === "number" && nextWord && COUNT_UNITS.has(nextWord) && !isFruit(tokens, i)) {
-      joined.push({ ...token, end: next.end, text: text.slice(token.start, next.end), unit: next.text.toLowerCase(), isMeasure: MEASURES.has(nextWord) });
+    } else if (token.type === "number" && nextWord && COUNT_UNITS.has(nextWord) && !isFruit(tokens, i) && !isNextPackage(tokens, i)) {
+      joined.push({ ...token, end: next.end, text: text.slice(token.start, next.end), unit: next.text.toLowerCase(), isWeight: WEIGHTS.has(nextWord) });
       i++;
     } else if ((token.type === "slash" || /^per$/i.test(token.text)) && nextWord && COUNT_UNITS.has(nextWord)) {
-      joined.push(make("per", text, token.start, next.end));
+      joined.push(make("per", text, token.start, next.end, { unit: nextWord }));
       i++;
     } else if (token.type === "slash" || token.type === "dash") {
       // Between numbers it is a range, a date or a phone number; elsewhere it is only a line.
       if (isNumeric(last) && isNumeric(next)) joined.push({ ...token, type: "bad" });
     } else if (token.type === "price" && next?.type === "number" && next.value === 1 && COUNT_UNITS.has(tokens[i + 2]?.text.toLowerCase())
       && joined.some((earlier) => earlier.type === "number")) {
-      joined.push(token, make("per", text, next.start, tokens[i + 2].end)); // "3 risol 5rb sebiji"
+      joined.push(token, make("per", text, next.start, tokens[i + 2].end, { unit: tokens[i + 2].text.toLowerCase() })); // "3 risol 5rb sebiji"
       i += 2;
     } else {
       joined.push(token);
@@ -172,6 +182,12 @@ const isNumeric = (token) => token?.type === "number" || token?.type === "price"
 
 function isFruit(tokens, index) {
   return tokens[index + 1].text.toLowerCase() === "buah" && FRUIT_AFTER_BUAH.has(tokens[index + 2]?.text.toLowerCase());
+}
+
+// "paket A 2 paket B 1": the second "paket" starts the next name.
+function isNextPackage(tokens, index) {
+  return tokens[index + 1].text.toLowerCase() === "paket" && tokens[index + 2]?.type === "word"
+    && tokens.slice(0, index).some((token) => token.type === "word" && !isFiller(token));
 }
 
 /** True for greetings, forms of address and other words around an order. */

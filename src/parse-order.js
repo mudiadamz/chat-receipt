@@ -5,8 +5,8 @@
 import { askPrice, readItems } from "./order-item.js";
 import { cleanLine, isFiller, normalize, tokenize } from "./order-tokens.js";
 import {
-  ALREADY_IN, DEPOSIT, DISCOUNT, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, SHIPPING, TAIL_WORDS, TALK_ANYWHERE,
-  TALK_FIRST, TOTAL_WORDS,
+  ALREADY_IN, COUNT_UNITS, DEPOSIT, DISCOUNT, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, SHIPPING, TAIL_WORDS,
+  TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
 } from "./order-words.js";
 
 const FEES = [["shipping", SHIPPING], ["discount", DISCOUNT], ["deposit", DEPOSIT]];
@@ -33,12 +33,12 @@ const LIST_NUMBER = /^(\d{1,3})\s*[.)](?:\s*(?=\p{L})|\s+(?=\d))/u;
  *   items: {name: string, unit: string, qty: number, price: number|null, basis: "each"|"total",
  *     basisIsClear: boolean, question: {text: string, options: number[]}|null, source: string}[],
  *   shipping: object|null, discount: object|null, deposit: object|null,
- *   statedTotal: number|null, unread: {text: string, reason: "number"|"no_number"}[], senders: string[]
+ *   statedTotals: number[], unread: {text: string, reason: "number"|"no_number"}[], senders: string[]
  * }}
  */
 export function parseOrder(text, { sender } = {}) {
   const order = {
-    items: [], shipping: null, discount: null, deposit: null, statedTotal: null, unread: [], senders: [],
+    items: [], shipping: null, discount: null, deposit: null, statedTotals: [], unread: [], senders: [],
   };
   for (const line of readLines(String(text ?? ""), order.senders)) {
     if (sender && line.sender && line.sender !== sender) continue;
@@ -46,6 +46,8 @@ export function parseOrder(text, { sender } = {}) {
   }
   return order;
 }
+
+const findFee = (text) => FEE_WORDS.find(([, pattern]) => pattern.test(text));
 
 // Lines without the sender and the bullet or list number in front.
 function readLines(text, senders) {
@@ -84,8 +86,11 @@ function readLine(line, order) {
     return;
   }
   let lastUnread = null;
+  const itemsBefore = order.items.length;
+  let isPlace = false; // "kirim ke Rina, Jl Mawar 5, Bandung 40100"
   for (const piece of splitLine(line.text)) {
-    const reason = readPiece(piece.text, line.isListed, order);
+    isPlace ||= startsWithPlace(piece.text);
+    const reason = readPiece(piece.text, { isListed: line.isListed, isPlace, earlier: order.items.length - itemsBefore }, order);
     if (!reason) {
       lastUnread = null;
     } else if (lastUnread) { // "Jl. Mawar 12, RT 3, Depok" is one entry, not three
@@ -98,22 +103,49 @@ function readLine(line, order) {
   }
 }
 
+function startsWithPlace(source) {
+  const [first, second] = tokenize(normalize(source));
+  return PLACE_WORDS.has(first?.text.toLowerCase()) && second?.type !== "number"; // "kirim 2 risol" is an order
+}
+
 // Put one piece where it belongs. Returns why it is unread, or null when it was read or is only talk.
-function readPiece(source, isListed, order) {
+function readPiece(source, context, order) {
+  const { isListed, isPlace } = context;
   const text = normalize(source);
   const tokens = tokenize(text);
   const hasNumber = /\d/.test(text) || tokens.some((token) => token.type === "price");
   const words = tokens.filter((token) => /\p{L}/u.test(token.text)).map((token) => token.text.toLowerCase());
 
-  const fee = FEE_WORDS.find(([, pattern]) => pattern.test(text));
-  if (fee) return readFee(fee[0], fee[1], { source, text, hasNumber }, order);
+  const fee = findFee(text);
+  if (fee) {
+    const reason = readFee(fee[0], fee[1], { source, text, hasNumber }, order);
+    return reason && readBeforeTotal(source, context, order) ? null : reason;
+  }
   if (readStatedTotal(tokens, order)) return null;
   if (!hasNumber) return readWithoutNumber({ source, text, tokens, words, isListed }, order);
   if (text.includes("~") || words.some((word) => NOT_AN_ITEM.has(word)) || /g(?:a|ak)\s+jadi/i.test(text)) return "number";
+  if (isPlace && tokens.filter((token) => token.type === "number" || token.type === "price").length < 2) return "number";
   const items = readItems(tokens, text);
-  if (!items) return "number";
+  if (!items) return readBeforeTotal(source, context, order) ? null : "number";
   order.items.push(...items.map((item) => ({ ...item, source })));
   return null;
+}
+
+// "2 risol 5rb 1 kopi 5rb = 15rb": what is in front of the sum, and the sum to compare with.
+const TOTAL_AT_END = /\s*(?:=|(?:^|\s)(?:total|totalnya|jadi|jadinya|semua|semuanya))\s*((?:rp\.?\s*)?\d[\d.,]*\s*(?:rb|ribu|k|jt|juta)?)\s*$/i;
+
+function readBeforeTotal(source, context, order) {
+  const match = TOTAL_AT_END.exec(source);
+  if (!match || match.index === 0) return false;
+  const trial = { ...order, items: [], unread: [], statedTotals: [] };
+  if (readPiece(source.slice(0, match.index), context, trial) !== null) return false;
+  // "2 risol 5rb = 12rb" is one item that does not add up, not a sum of several.
+  if (trial.items.length + context.earlier < (findFee(source) ? 1 : 2)) return false;
+  if (!readStatedTotal(tokenize(normalize(`total ${match[1]}`)), trial)) return false;
+  order.items.push(...trial.items);
+  order.statedTotals.push(...trial.statedTotals);
+  for (const [kind] of FEES) order[kind] = trial[kind];
+  return true;
 }
 
 function readFee(kind, pattern, { source, text, hasNumber }, order) {
@@ -139,7 +171,7 @@ function readFee(kind, pattern, { source, text, hasNumber }, order) {
 function readFeeAmount(kind, token) {
   if (token.type === "percent") return kind === "discount" && token.value > 0 && token.value <= 100 ? { percent: token.value } : null;
   if (token.type === "number" && !token.unit) {
-    if (token.value >= 1_000) return { value: token.value };
+    if (token.value >= 1_000 || token.value === 0) return { value: token.value };
     return { question: askPrice({ ...token, checks: ["bare"] }) };
   }
   if (token.type !== "price") return null;
@@ -158,8 +190,8 @@ function readStatedTotal(tokens, order) {
   const [amount] = amounts;
   if (!isTotal || amounts.length !== 1 || words.length + 1 < tokens.filter((token) => token.text !== "=").length) return false;
   const isClear = amount.type === "price" ? amount.checks.length === 0 : amount.value >= 1_000 && !amount.unit;
-  if (!isClear || amount.value === null || order.statedTotal !== null) return false;
-  order.statedTotal = amount.value;
+  if (!isClear || amount.value === null) return false;
+  order.statedTotals.push(amount.value);
   return true;
 }
 
@@ -181,7 +213,8 @@ function readWithoutNumber({ source, text, tokens, words, isListed }, order) {
 
 const SEPARATOR = /[;|]|\s\/\s|,|\+|&|(?<w>\s(?:dan|sama|trus|terus|lalu)(?=\s))|[.!?]+(?=\s)/giu;
 const ABBREVIATION = /(?:^|[\s(])(?:rp|jl|jln|no|gg|tgl|hp|telp|dr|bpk|ny|kec|kel|a\.n)$/i;
-const TAIL = new RegExp(`\\s(?=(?:${[...TAIL_WORDS].join("|")})(?![\\p{L}\\p{N}]))`, "giu");
+const HOW_MUCH = "(?:(?:total|totalnya|jadi|jadinya|semua|semuanya)\\s+)?(?:berapa|brp)";
+const TAIL = new RegExp(`\\s(?=(?:${[...TAIL_WORDS].join("|")}|${HOW_MUCH})(?![\\p{L}\\p{N}]))`, "giu");
 
 /** Pieces of a line that can each be read alone: { text, start, end }. */
 function splitLine(line) {
@@ -202,17 +235,25 @@ function splitLine(line) {
 
 function findCuts(line) {
   const cuts = [];
+  const brackets = [...line.matchAll(/\([^()]*\)/g)].map((match) => [match.index, match.index + match[0].length]);
   for (const match of line.matchAll(SEPARATOR)) {
     const [mark] = match;
+    if (brackets.some(([start, end]) => match.index > start && match.index < end)) continue; // 2 (1 pedas, 1 sedang)
     const before = line[match.index - 1] ?? "";
     const after = line[match.index + mark.length] ?? "";
-    if (mark === "," && ((/\d/.test(before) && /\d/.test(after)) || after === "-")) continue; // 1,5jt and 5.000,-
+    if (mark === "," && (after === "-" || (/\d/.test(before) && /\d/.test(after) && !isBetweenItems(line, match.index)))) continue;
+    if (/^\s\/\s$/.test(mark) && COUNT_UNITS.has(/^\p{L}+/u.exec(line.slice(match.index + 3))?.[0].toLowerCase())) continue; // 12rb / butir
     if (mark[0] === "." && ABBREVIATION.test(line.slice(0, match.index))) continue;
     const kind = /^[.!?]/.test(mark) ? "stop" : /^[,;|]|\//.test(mark) ? "comma" : "and";
     const keep = mark.includes("?") ? mark.length : 0; // the question mark stays with its sentence
     cuts.push({ index: match.index + keep, length: mark.length - keep, kind });
   }
   return cuts;
+}
+
+// 1,5jt and 5.000,- are one number. In "@15.000,1 mie goreng" the next item starts.
+function isBetweenItems(line, comma) {
+  return /(?:\.\d{3}|\d{4,})$/.test(line.slice(0, comma)) && /^[1-9]\d{0,2}\s*(?:x\s*)?\p{L}/iu.test(line.slice(comma + 1));
 }
 
 function belongsToPrevious(line, pieces, next) {
@@ -244,7 +285,7 @@ function look(source) {
     hasNumber: tokens.some((token) => token.type === "number" || token.type === "price"),
     hasPrice: tokens.some((token) => token.type === "price" || isBigNumber(token)),
     startsWithNumber: first?.type === "number",
-    isFee: FEE_WORDS.some(([, pattern]) => pattern.test(source)),
+    isFee: Boolean(findFee(source)),
   };
 }
 
@@ -254,11 +295,11 @@ function splitTail(line, piece) {
   const cuts = [...text.matchAll(TAIL)].map((match) => match.index).slice(0, 1);
   for (const [, pattern] of FEE_WORDS) {
     const match = pattern.exec(text);
-    if (match) cuts.push(match.index + match[1].length);
+    if (match) cuts.push(match.index + match[1].length); // the fee starts at its name: "ongkir 10rb"
   }
   const starts = cuts.sort((a, b) => a - b).filter((index) => {
     const before = look(text.slice(0, index));
-    return before.hasName && before.hasNumber && !before.isFee;
+    return before.hasNumber && (before.hasName || before.isFee) && index > 0;
   });
   if (starts.length === 0) return [piece];
   const [cut] = starts;

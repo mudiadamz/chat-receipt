@@ -146,7 +146,7 @@ test("a second, different delivery line is not guessed away", () => {
 test("a total in the chat is kept to compare with, not added", () => {
   for (const text of ["total 37rb", "totalnya 37.000 ya", "Total: Rp 37.000", "jadi 37rb", "total semua 37rb"]) {
     const order = parseOrder(text);
-    assert.deepEqual([order.statedTotal, order.items, order.unread], [37_000, [], []], text);
+    assert.deepEqual([order.statedTotals, order.items, order.unread], [[37_000], [], []], text);
   }
 });
 

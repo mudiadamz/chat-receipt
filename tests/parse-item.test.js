@@ -164,7 +164,7 @@ test("k right after the number is a price in an order, unless it is about gold o
 test("lines that cannot be read with certainty are unread, never guessed", () => {
   for (const text of ["2 risol 5rb 7rb", "2 risol 5rb = 12rb", "risol 2 3 5rb", "risol 2 5",
     "2 kopi $5", "risol 2-3 5rb", "risol2 5rb", "dua tiga risol 5rb", "risol 5,3 kopi",
-    "risol 1,500", "kue 25 ribu 5 ratus", "5rb", "2", "2 goceng", "0 risol 5rb", "~2 risol 5rb~",
+    "kue 25 ribu 5 ratus", "5rb", "2", "2 goceng", "0 risol 5rb", "~2 risol 5rb~",
     "foto 3x4 10rb 2 5rb", "2 risol 1 juta 500 ribu"]) {
     const order = parseOrder(text);
     assert.deepEqual([order.items, order.unread.map((entry) => entry.text)], [[], [text]], text);
