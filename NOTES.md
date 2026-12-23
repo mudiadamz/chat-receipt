@@ -2,7 +2,7 @@
 
 ## Status
 
-v0.1.1, 2026-12-23. Live at https://chat-jadi-nota.vercel.app (Vercel, deployed on every push to main; the GitHub Pages address still works). `docs/demo.gif` is filmed from `docs/demo-steps.json`.
+v0.1.1, 2026-12-23. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
 
 Tested with Node 22.24 and headless Chrome on Windows 11, at 360, 320 and 1280 px wide. Not yet tried on a real phone.
 
@@ -32,7 +32,7 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360, 320 and 1280 p
 - A name and its price on the next line are not joined when the name has a comma or a question mark, starts with "Kak" or "Bu", or when there is an empty line in between. A person or a shop just above a price ("Catering Sari", then "2 x 5.000") cannot be told from a product. "Risol dan lemper", then "2 x 5.000", is one item, as on one line.
 - A name in a bulleted list loses a last "mas" or bracket: "- ikan mas" becomes "ikan", "- nasi goreng (pedas)" becomes "nasi goreng (pedas". Found while trying chats for v0.1.1, not changed.
 - A name without a number ("risol mayo") is shown as unread. Small talk with unusual words is sometimes shown there too.
-- One chat is kept, not a list of them. Two open tabs share it: the last change wins. The github.io and vercel.app addresses each keep their own.
+- One chat is kept, not a list of them. Two open tabs share it: the last change wins. The github.io and admuiux.com addresses each keep their own.
 - `docs/demo.gif`, `docs/demo.mp4` and `docs/og.png` still show the shorter privacy sentence of v0.1.0.
 - Next project: a daily stock recap that reuses `parseOrder`.
 

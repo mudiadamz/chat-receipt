@@ -114,7 +114,7 @@ function layOut(context, receipt) {
   write(receipt.isComplete ? "Terima kasih sudah pesan!" : "Belum semua barang ada harganya.", (LEFT + RIGHT) / 2, y,
     font(600, 14), receipt.isComplete ? COLOR.ink : COLOR.alert, "center");
   y += 22;
-  write("dibuat di chat-jadi-nota.vercel.app", (LEFT + RIGHT) / 2, y, font(400, 11), COLOR.soft, "center");
+  write("dibuat di nota.admuiux.com", (LEFT + RIGHT) / 2, y, font(400, 11), COLOR.soft, "center");
   y += 20;
   return { steps, height: y + 28 };
 }

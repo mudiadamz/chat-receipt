@@ -12,7 +12,7 @@ test("nothing is loaded from or sent to another host", () => {
   assert.match(policy, /default-src 'none'/);
   assert.match(policy, /connect-src 'none'/);
   for (const [, url] of html.matchAll(/<(?:script|link|img)\b[^>]*?(?:src|href)="([^"]+)"/g)) {
-    assert.ok(url.startsWith("./") || url === "https://chat-jadi-nota.vercel.app/", url);
+    assert.ok(url.startsWith("./") || url === "https://nota.admuiux.com/", url);
   }
   assert.doesNotMatch(read("styles.css"), /url\(\s*["']?(?:https?:)?\/\//);
   for (const [name, code] of scripts) {
@@ -49,7 +49,7 @@ test("description, link preview and icons are there", () => {
   for (const property of ["og:title", "og:description", "og:url", "og:image"]) {
     assert.match(html, new RegExp(`<meta property="${property}" content="[^"]+"`), property);
   }
-  const image = html.match(/property="og:image" content="https:\/\/chat-jadi-nota\.vercel\.app\/([^"]+)"/)[1];
+  const image = html.match(/property="og:image" content="https:\/\/nota\.admuiux\.com\/([^"]+)"/)[1];
   const png = readFileSync(new URL(`../${image}`, import.meta.url));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
   for (const [, icon] of html.matchAll(/rel="(?:icon|apple-touch-icon)"[^>]*href="\.\/([^"]+)"/g)) {

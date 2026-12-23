@@ -3,10 +3,10 @@
 **Tempel chat pesanan, langsung jadi nota yang bisa dikirim ke pembeli.**
 
 <p align="center">
-  <a href="https://chat-jadi-nota.vercel.app"><img src="docs/demo.gif" width="340" alt="Video: chat pesanan ditempel, barang dan harganya terhitung, lalu jadi nota Rp 37.000 yang siap dikirim"></a>
+  <a href="https://nota.admuiux.com"><img src="docs/demo.gif" width="340" alt="Video: chat pesanan ditempel, barang dan harganya terhitung, lalu jadi nota Rp 37.000 yang siap dikirim"></a>
 </p>
 
-<h3 align="center"><a href="https://chat-jadi-nota.vercel.app">Coba sekarang, gratis</a></h3>
+<h3 align="center"><a href="https://nota.admuiux.com">Coba sekarang, gratis</a></h3>
 <p align="center">Langsung jalan di HP. Tanpa daftar, tanpa pasang aplikasi.</p>
 
 ## Pernah begini?
