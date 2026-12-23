@@ -72,6 +72,11 @@ test("punctuation around a price", () => {
     [[25_000, []], [5_000_000, []], [9_000, []]]);
 });
 
+test("a word ending in rp or idr is not a currency", () => {
+  assert.deepEqual(readings("TV Sharp 1,5jt"), [[1_500_000, []]]);
+  assert.deepEqual(readings("sharp 25rb, Sharp 25.000"), [[25_000, []]]);
+});
+
 test("the position points at the text", () => {
   const text = "kopi goceng, roti Rp 12.500 ya";
   const amounts = findAmounts(text);

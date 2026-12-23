@@ -1,5 +1,5 @@
 // Messages that were read wrong (or needlessly refused) when the first version,
-// with all its tests green, was tried on about 230 more realistic order chats.
+// with all its tests green, was tried on 341 more made-up but realistic order chats.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createOrder, readChat, summarize, describeProblems } from "../src/order-state.js";

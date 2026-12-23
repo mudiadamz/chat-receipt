@@ -1,6 +1,6 @@
 // Turn one piece of an order line into tokens the parser can reason about.
 import { SLANG, findAmounts, parseAmount } from "./amounts.js";
-import { digitsForWords, hasNumberWord } from "./number-words.js";
+import { digitsForWords } from "./number-words.js";
 import {
   COUNT_UNITS, DOUBLED, FILLER, FOR_ALL, FRUIT_AFTER_BUAH, NUMBER_BELONGS_AFTER, PER_ONE, SIZE_UNITS, WEIGHTS,
 } from "./order-words.js";
@@ -196,5 +196,3 @@ export function isFiller(token) {
   const low = token.text.toLowerCase();
   return FILLER.has(low) || FILLER.has(low.replace(/(.)\1+$/u, "$1")); // "yaaa", "kakk"
 }
-
-export { hasNumberWord };

@@ -119,6 +119,7 @@ export function findAmounts(text) {
     if (!isWordChar(low, match.index - 1)) drafts.push(readSlang(match));
   }
   for (const match of low.matchAll(NUMBER)) {
+    if (match[1] && isWordChar(low, match.index - 1)) dropCurrency(match);
     const draft = startsNumber(low, match.index) && readNumber(match, low);
     if (draft) drafts.push(draft);
   }
@@ -147,6 +148,14 @@ function hideLinksAndNames(low) {
 
 function isWordChar(low, index) {
   return index >= 0 && IS_WORD_CHAR.test(low[index]);
+}
+
+// "TV Sharp 1,5jt": the "rp" is the end of a word, the number after it still counts.
+function dropCurrency(match) {
+  const skipped = match[0].length - match[2].length;
+  match[0] = match[2];
+  match[1] = undefined;
+  match.index += skipped;
 }
 
 function startsNumber(low, index) {

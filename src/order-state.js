@@ -7,7 +7,7 @@ const FEES = ["shipping", "discount", "deposit"];
 export function createOrder() {
   return {
     text: "", sender: null, senders: [], rows: [], unread: [], shipping: null, discount: null, deposit: null,
-    statedTotals: [], buyer: "", ignored: new Set(),
+    statedTotals: [], buyer: "", isBuyerTyped: false, ignored: new Set(),
   };
 }
 
@@ -37,7 +37,7 @@ export function readChat(previous, text, { sender = previous.sender, memory } = 
     unread: parsed.unread
       .map((entry) => ({ ...entry, key: uniqueKey(`unread|${entry.text}`) }))
       .filter((entry) => !base.ignored.has(entry.key)),
-    buyer: base.buyer || guessBuyer(parsed.senders, chosen),
+    buyer: base.isBuyerTyped ? base.buyer : guessBuyer(parsed.senders, chosen),
   };
   for (const kind of FEES) order[kind] = mergeFee(base, parsed, kind);
   return order;

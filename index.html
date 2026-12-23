@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- connect-src 'none': the browser itself blocks sending what is typed here. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Chat jadi Nota: tempel pesanan, langsung jadi nota</title>
+  <meta name="description" content="Tempel chat pesanan, langsung jadi nota yang bisa dikirim ke pembeli. Gratis, tanpa daftar, dan chatmu tidak dikirim ke mana pun.">
+  <meta name="theme-color" content="#ffd84d">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:title" content="Chat jadi Nota">
+  <meta property="og:description" content="Tempel chat pesanan, langsung jadi nota yang bisa dikirim ke pembeli.">
+  <meta property="og:url" content="https://mudiadamz.github.io/chat-receipt/">
+  <meta property="og:image" content="https://mudiadamz.github.io/chat-receipt/docs/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Chat pesanan di kiri, nota jadinya di kanan">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://mudiadamz.github.io/chat-receipt/">
+  <link rel="icon" type="image/png" sizes="64x64" href="./docs/icon-64.png">
+  <link rel="apple-touch-icon" href="./docs/icon-180.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <main>
+    <section class="paste">
+      <div class="inner">
+        <p class="brand">Chat jadi Nota</p>
+        <h1><label for="chat">Tempel chat pesanan, langsung jadi nota yang bisa dikirim ke pembeli.</label></h1>
+        <textarea id="chat" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel chat pembeli di sini"></textarea>
+        <div class="paste-actions">
+          <button type="button" id="try-example" class="button">Coba contoh</button>
+          <button type="button" id="clear-all" class="button" hidden>Kosongkan</button>
+        </div>
+        <p class="privacy">Chat dan harganya tetap di HP kamu, tidak dikirim ke mana pun.</p>
+        <noscript><p class="privacy">Halaman ini belum bisa jalan di sini. Coba buka lewat aplikasi internet yang lain, ya.</p></noscript>
+      </div>
+    </section>
+
+    <section class="edit" id="edit" aria-labelledby="edit-title" hidden>
+      <div class="inner">
+        <div id="senders" class="notice" hidden>
+          <p id="senders-title">Chat ini dari beberapa orang. Pesanan siapa yang dihitung?</p>
+          <div id="sender-choices" class="choices" role="group" aria-labelledby="senders-title"></div>
+        </div>
+
+        <div id="unread" class="notice" hidden>
+          <h2>Belum kebaca</h2>
+          <p>Tulisan ini belum masuk hitungan. Kalau memang pesanan, jadikan barang.</p>
+          <ul id="unread-list"></ul>
+        </div>
+
+        <h2 id="edit-title">Barang</h2>
+        <ul id="rows" class="rows"></ul>
+        <button type="button" id="add-row" class="button">Tambah barang</button>
+
+        <div class="fees" id="fees"></div>
+
+        <div class="people">
+          <div class="field">
+            <label for="shop">Nama toko</label>
+            <input id="shop" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Boleh kosong">
+          </div>
+          <div class="field">
+            <label for="buyer">Nama pembeli</label>
+            <input id="buyer" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Boleh kosong">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="receipt" id="receipt" aria-labelledby="receipt-title" hidden>
+      <div class="inner">
+        <h2 id="receipt-title">Nota</h2>
+        <canvas id="picture" role="img" aria-label="Gambar nota"></canvas>
+        <div id="actions">
+          <p id="problem" class="problem" role="status"></p>
+          <button type="button" id="send" class="button main">Kirim nota</button>
+          <div class="two">
+            <button type="button" id="save" class="button">Simpan gambar</button>
+            <button type="button" id="copy" class="button">Salin teks</button>
+          </div>
+          <p id="message" class="message" role="status"></p>
+          <img id="saved" class="saved" alt="Gambar nota yang bisa disimpan" hidden>
+        </div>
+      </div>
+    </section>
+
+    <section class="memory" id="memory" hidden>
+      <div class="inner">
+        <details>
+          <summary>Harga yang diingat di HP ini (<span id="memory-count">0</span>)</summary>
+          <p>Kalau pembeli tidak menulis harga, harga ini terisi sendiri. Bisa diubah atau dihapus.</p>
+          <ul id="memory-list"></ul>
+          <button type="button" id="forget-all" class="button">Hapus semua harga</button>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <div id="total-bar" class="total-bar" hidden>
+    <p><span id="bar-label">Total</span> <strong id="bar-total"></strong></p>
+    <a href="#receipt" class="button main">Lihat nota</a>
+  </div>
+</body>
+</html>

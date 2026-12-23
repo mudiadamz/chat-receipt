@@ -1,6 +1,7 @@
 // Read the tokens of one piece as an item: name, quantity, price. Returns null
 // whenever a second reading is possible; the caller then shows the piece as unread.
-import { hasNumberWord, isFiller, readValue } from "./order-tokens.js";
+import { hasNumberWord } from "./number-words.js";
+import { isFiller, readValue } from "./order-tokens.js";
 import { ASKING, DAY_WORDS, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT } from "./order-words.js";
 
 // One letter per token (a run of words is one W), so that the shape of a piece is a string.
