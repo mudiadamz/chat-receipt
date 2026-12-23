@@ -1,0 +1,29 @@
+{
+  "url": "https://chat-jadi-nota.vercel.app/",
+  "back": "#ffd84d",
+  "ink": "#1d2951",
+  "steps": [
+    {
+      "say": "Chat pesanan masuk. Biasanya dihitung sendiri.",
+      "secs": 1.4
+    },
+    {
+      "say": "1. Tempel chatnya",
+      "type": [
+        "#chat",
+        "Halo kak, mau pesan\n2 risol 5rb\n1 kopi goceng\n3 es teh 4rb\nongkir 10rb\nmakasih ya"
+      ],
+      "secs": 1.2
+    },
+    {
+      "say": "2. Barang dan harga langsung kehitung",
+      "show": "#edit",
+      "secs": 2.2
+    },
+    {
+      "say": "3. Notanya siap dikirim",
+      "show": "#receipt",
+      "secs": 3.2
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## Status
 
-v0.1.0, 2026-12-23. Live at https://mudiadamz.github.io/chat-receipt/.
+v0.1.0, 2026-12-23. Live at https://chat-jadi-nota.vercel.app (Vercel, deployed on every push to main; the GitHub Pages address still works). `docs/demo.gif` is filmed from `docs/demo-steps.json`.
 
 Tested with Node 22.24 and headless Chrome on Windows 11, at 360, 320 and 1280 px wide. Not yet tried on a real phone.
 
