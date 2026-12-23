@@ -5,7 +5,7 @@
 import { askPrice, readItems } from "./order-item.js";
 import { cleanLine, isFiller, normalize, tokenize } from "./order-tokens.js";
 import {
-  ALREADY_IN, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
+  ALREADY_IN, CLAIM_WORDS, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
 } from "./order-words.js";
 import { isPlaceWithPostcode } from "./place.js";
 import { FEES, alone, findFee, splitLine } from "./split-line.js";
@@ -189,7 +189,8 @@ function readFee(kind, pattern, { source, text, hasNumber }, order) {
   const rest = text.replace(pattern, (whole, before) => before + " ".repeat(whole.length - before.length));
   const tokens = tokenize(rest).filter((token) => !["at", "equals", "dash"].includes(token.type));
   const amounts = tokens.filter((token) => token.type !== "word");
-  const names = tokens.filter((token) => token.type === "word" && !isFiller(token) && !TALK_FIRST.has(token.text.toLowerCase()));
+  const isTalk = (word) => TALK_FIRST.has(word) || (kind === "deposit" && CLAIM_WORDS.has(word)); // "udah tf dp 50rb"
+  const names = tokens.filter((token) => token.type === "word" && !isFiller(token) && !isTalk(token.text.toLowerCase()));
   const isOther = kind !== "shipping" && names.length > 0; // "kopi diskon 5rb": a discount, or a coffee?
   if (isIncluded || isOther || amounts.length !== 1 || order[kind]?.value != null) return "number";
   const value = readFeeAmount(kind, amounts[0]);

@@ -1,6 +1,7 @@
 // The order on the page: what was read from the chat plus what was changed by hand.
 import { formatNumber } from "./format.js";
 import { parseOrder } from "./parse-order.js";
+import { coversClaim, mentionsDeposit, readClaims } from "./payment-claim.js";
 import { fromIso, readPickup, toIso } from "./pickup.js";
 
 const FEES = ["shipping", "discount", "deposit"];
@@ -18,6 +19,19 @@ export function createOrder() {
 export const createFee = (value) => ({ value, percent: null, question: null, source: null });
 
 /**
+ * Whether the seller says that the DP came in: by typing it, or with a tap, which sets `isIn`.
+ * A DP that is only in the chat is somebody's word.
+ */
+export const isDepositIn = (deposit) => Boolean(deposit) && deposit.value !== null && (deposit.isIn ?? deposit.source === null);
+
+/** The DP after the seller's tap: the amount typed before, or the one the buyer named. */
+export function confirmDeposit(order) {
+  const { deposit } = order;
+  const amount = deposit?.source === null ? deposit.value : describeClaim(order)?.amount ?? deposit?.value ?? null;
+  return { ...(deposit?.value === amount ? deposit : { ...createFee(amount), source: deposit?.source ?? null }), isIn: true };
+}
+
+/**
  * Read the chat again after every change of the text. Lines that did not change
  * keep their row, with everything edited in it.
  * @param {object} previous the order so far
@@ -30,6 +44,7 @@ export function readChat(previous, text, { sender = previous.sender, memory, now
   const parsed = parseOrder(text, { sender: chosen });
   const known = new Map(base.rows.map((row) => [row.key, row]));
   const uniqueKey = countKeys();
+  const claims = readClaims(text, { sender: chosen });
   const rows = parsed.items
     .map((item) => ({ ...item, key: uniqueKey(`${item.source}|${item.name}`) }))
     .filter((item) => !base.ignored.has(item.key))
@@ -39,7 +54,7 @@ export function readChat(previous, text, { sender = previous.sender, memory, now
     rows: [...rows, ...base.rows.filter((row) => row.isManual)],
     unread: parsed.unread
       .map((entry) => ({ ...entry, key: uniqueKey(`unread|${entry.text}`) }))
-      .filter((entry) => !base.ignored.has(entry.key)),
+      .filter((entry) => !base.ignored.has(entry.key) && !(rows.length > 0 && coversClaim(claims, entry.text))),
     buyer: base.isBuyerTyped ? base.buyer : guessBuyer(parsed.senders, chosen),
   };
   for (const kind of FEES) order[kind] = mergeFee(base, parsed, kind);
@@ -106,8 +121,9 @@ function guessBuyer(senders, chosen) {
 function mergeFee(base, parsed, kind) {
   const before = base[kind];
   const now = parsed[kind];
-  if (!now || base.ignored.has(`${kind}|${now.source}`)) return before && before.source === null ? before : null;
-  return before && (before.source === now.source || before.source === null) ? before : now;
+  const isOwn = Boolean(before) && (before.source === null || before.isIn === true);
+  if (!now || base.ignored.has(`${kind}|${now.source}`)) return isOwn ? before : null;
+  return isOwn || before?.source === now.source ? before : now;
 }
 
 /** What one row costs, or null while its price, quantity or the choice "each or for all" is missing. */
@@ -134,6 +150,31 @@ export function summarize(order) {
     rows, missing, missingFees, goods, shipping, discount, deposit, total,
     remainder: order.deposit && !missingFees.includes("deposit") ? total - deposit : null,
     isComplete: missing.length === 0 && missingFees.length === 0,
+  };
+}
+
+/**
+ * What the buyer says about having paid, while the seller did not confirm it, or null.
+ * @param {"none"|"deposit"|"paid"} payment what the seller said
+ * @returns {{text: string, payment: "deposit"|"paid", amount: number|null}|null} `payment`: what it would be if it is
+ *   true, `amount`: the DP to fill in then
+ */
+export function describeClaim(order, payment = isDepositIn(order.deposit) ? "deposit" : "none") {
+  const claims = payment === "paid" ? [] : readClaims(order.text, order);
+  // With a DP confirmed, only "sudah lunas" is still open.
+  if (claims.length === 0 || (payment === "deposit" && !claims.some(({ isFull }) => isFull))) return null;
+  const { total, isComplete } = summarize(order);
+  const planned = order.deposit?.value ?? null; // "dp dulu 50rb ya", and later "udah aku transfer"
+  const isAll = ({ isFull, isPart, amount }) => isFull
+    || (!isPart && (amount === null ? !order.deposit && !mentionsDeposit(order.text) : isComplete && amount >= total));
+  const amounts = new Set(claims.map(({ isFull, amount }) => (isFull ? null : amount ?? planned)));
+  return {
+    text: claims.map(({ by, word, amount }) => {
+      const named = amount ?? (word === "DP" ? planned : null);
+      return `${by ?? "Pembeli"} bilang sudah ${word}${named === null ? "" : ` Rp ${formatNumber(named)}`}`;
+    }).join(", "),
+    payment: claims.some(isAll) ? "paid" : "deposit",
+    amount: amounts.size === 1 ? [...amounts][0] : null,
   };
 }
 

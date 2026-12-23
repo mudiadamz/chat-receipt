@@ -1,7 +1,7 @@
 // The receipt as plain data. The picture and the text for WhatsApp are both made
 // from it, so they can never show different numbers.
 import { formatDate, formatNumber, formatQuantity } from "./format.js";
-import { needsChoice, rowAmount, summarize } from "./order-state.js";
+import { isDepositIn, needsChoice, rowAmount, summarize } from "./order-state.js";
 
 const NO_PRICE = "belum ada harga";
 const noAmount = (row) => (needsChoice(row) ? "harga belum jelas" : NO_PRICE);
@@ -10,6 +10,8 @@ const noAmount = (row) => (needsChoice(row) ? "harga belum jelas" : NO_PRICE);
 export function buildReceipt(order, { shop, buyer, date }) {
   const summary = summarize(order);
   const fees = [];
+  // A DP that is only in the chat is named as such, and nothing is taken off for it.
+  const isOnlySaid = order.deposit?.value != null && !isDepositIn(order.deposit);
   if (order.shipping) fees.push({ label: "Ongkir", amount: feeText(order.shipping, summary.shipping) });
   if (order.discount) {
     const label = order.discount.percent ? `Diskon ${formatQuantity(order.discount.percent)}%` : "Diskon";
@@ -23,8 +25,9 @@ export function buildReceipt(order, { shop, buyer, date }) {
     fees,
     totalLabel: summary.isComplete ? "Total" : "Baru terhitung",
     total: `Rp ${formatNumber(summary.total)}`,
+    depositLabel: isOnlySaid ? "DP (belum dikonfirmasi)" : "DP",
     deposit: order.deposit ? feeText(order.deposit, summary.deposit) : null,
-    remainder: summary.isComplete && summary.remainder !== null ? `Rp ${formatNumber(summary.remainder)}` : null,
+    remainder: summary.isComplete && summary.remainder !== null && !isOnlySaid ? `Rp ${formatNumber(summary.remainder)}` : null,
   };
 }
 
@@ -50,7 +53,7 @@ export function receiptText(receipt) {
       receipt.goods && `Belanja: ${receipt.goods}`,
       ...receipt.fees.map((fee) => `${fee.label}: ${fee.amount}`),
       `*${receipt.totalLabel}: ${receipt.total}${receipt.isComplete ? "" : " (belum lengkap)"}*`,
-      receipt.deposit && `DP: ${receipt.deposit}`,
+      receipt.deposit && `${receipt.depositLabel}: ${receipt.deposit}`,
       receipt.remainder && `*Sisa: ${receipt.remainder}*`,
     ],
   ];

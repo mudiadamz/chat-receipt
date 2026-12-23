@@ -54,7 +54,7 @@ test("part of the money: the amount is named, and the DP button is the one to ta
   // Without all prices nobody knows whether 60.000 is everything.
   assert.deepEqual(claimOf(read("10 risol 6rb\n2 kopi\nudah transfer 60rb")), ["Pembeli bilang sudah transfer Rp 60.000", "deposit", 60_000]);
   // The rest of the money is all of it.
-  assert.deepEqual(claimOf(read("10 risol 6rb, dp 50rb\nudah transfer sisanya 10rb ya")), ["Pembeli bilang sudah lunas", "paid", null]);
+  assert.deepEqual(claimOf(read("10 risol 6rb, dp 50rb\nudah transfer sisanya 10rb ya")), ["Pembeli bilang sudah transfer sisanya Rp 10.000", "paid", null]);
 });
 
 test("a DP in the chat is not money that came in, whatever the words are", () => {
@@ -213,6 +213,70 @@ test("payment words with an amount never become an item", () => {
     assert.deepEqual(order.rows.map((row) => row.name), ["risol"], text);
     assert.ok(order.unread.length === 1 || describeClaim(order), text);
   }
+});
+
+// ---- Found by trying made-up chats after the tests above were green. ----
+
+test("more ways to say it, without a second mention as unread", () => {
+  for (const [text, says, amount = null] of [
+    ["sudah tak transfer 30rb nggih", "transfer Rp 30.000", 30_000], ["tadi aku transfer 30rb ya kak", "transfer Rp 30.000", 30_000],
+    ["td pagi udah tf 30.000 ya", "transfer Rp 30.000", 30_000], ["udah aku tf 30rb pas ya", "transfer Rp 30.000", 30_000],
+    ["sudah melakukan pembayaran sebesar Rp 30.000", "bayar Rp 30.000", 30_000], ["pembayaran sudah dilakukan ya kak", "bayar"],
+    ["udah qris ya kak", "bayar"], ["udah via gopay ya", "bayar"], ["sudah terbayar ya", "bayar"], ["sampun lunas nggih bu", "lunas"],
+    ["udh ku transfer yaa kakk", "transfer"], ["ini bukti transfernya ya kak", "transfer"], ["berikut bukti tf nya", "transfer"], ["udah dibayarin suami saya ya bu", "bayar"],
+    ["uangnya udah aku kirim ya kak", "transfer"], ["udah tranfer ya kak", "transfer"], ["udh dtransfer ya", "transfer"], ["sudah bayar lunas ya", "lunas"],
+    ["sudah di tf Rp30.000,- ya", "transfer Rp 30.000", 30_000], ["udah tf (30rb) ya kak", "transfer Rp 30.000", 30_000], ["total 30rb udah aku transfer ya", "transfer Rp 30.000", 30_000],
+  ]) {
+    const order = read(`10 risol 3rb\n${text}`);
+    assert.deepEqual(claimOf(order), [`Pembeli bilang sudah ${says}`, "paid", amount], text);
+    assert.deepEqual([order.rows.map((row) => row.name), order.unread], [["risol"], []], text);
+  }
+});
+
+test("part of it, or a DP that somebody asked for, never asks for Lunas", () => {
+  for (const [text, says] of [
+    ["udah transfer setengah dulu ya", "transfer setengah"], ["udah tf separuh ya kak", "transfer separuh"], ["udah bayar sebagian", "bayar sebagian"],
+    ["dp 50% udah ditransfer ya kak", "DP"], ["udah dp 50%", "DP"], ["udah bayar ongkirnya ya", "bayar ongkir"], ["ongkirnya udah aku transfer", "transfer ongkir"],
+  ]) assert.deepEqual(claimOf(read(`10 risol 3rb\n${text}`)), [`Pembeli bilang sudah ${says}`, "deposit", null], text);
+  const chat = "[23/12/26 14.05] Rina: 10 risol 3rb\n[23/12/26 14.06] Dapur Sari: dp 15rb dulu ya kak\n[23/12/26 14.07] Rina: oke kak, udah aku transfer ya";
+  assert.deepEqual(claimOf(read(chat, { sender: "Rina" })), ["Pembeli bilang sudah transfer", "deposit", null]);
+});
+
+test("the rest of the money, also when it is named first", () => {
+  for (const text of ["sisanya udah aku transfer ya kak", "udah tf sisa nya ya"]) {
+    assert.deepEqual(claimOf(read(`10 risol 3rb\ndp 10rb\n${text}`)), ["Pembeli bilang sudah transfer sisanya", "paid", null], text);
+  }
+  assert.deepEqual(claimOf(read("10 risol 3rb\nsisanya 20rb udah aku tf")), ["Pembeli bilang sudah transfer sisanya Rp 20.000", "paid", null]);
+  assert.deepEqual(claimOf(read("10 risol 3rb\ndp-nya udah ya kak 10rb")), ["Pembeli bilang sudah DP Rp 10.000", "deposit", 10_000]);
+});
+
+test("the buyer sent less than the planned DP: the tap fills in what was sent", () => {
+  const list = setPayment(listOf(read("10 risol 6rb\ndp dulu 50rb ya\nudah aku transfer 30rb")), "1", "deposit");
+  assert.equal(describePayment(facts(list)), "DP 30.000, sisa 30.000");
+});
+
+test("a transfer that failed is no claim", () => {
+  for (const text of ["udah transfer tapi gagal", "udah coba transfer tapi gagal", "udah aku tf tapi error terus kak", "nanti aku kirim bukti transfernya", "bukti transfernya mana kak", "utang kemarin udah lunas ya", "udah pakai qris ya kak sekarang?", "udah ada qris belum"]) {
+    assert.equal(claimOf(read(`10 risol 3rb\n${text}`)), null, text);
+  }
+});
+
+test("belum lunas behind an item does not become part of its name", () => {
+  for (const text of ["belum lunas ya", "belum transfer ya kak", "blm aku bayar"]) {
+    const order = read(`10 risol 3rb ${text}`);
+    assert.deepEqual([order.rows.map((row) => row.name), claimOf(order)], [["risol"], null], text);
+  }
+});
+
+test("lunas in brackets behind an item is not part of it, and money that arrived is no item", () => {
+  const order = read("1. 10 risol 3rb (lunas)\n2. 5 lemper 4rb (belum lunas)");
+  assert.deepEqual([order.rows.map((row) => row.name), order.unread], [["risol", "lemper"], []]);
+  const money = read("10 risol 3rb\n30rb udah masuk ya kak");
+  assert.deepEqual([money.rows.length, money.unread.length], [1, 1]);
+});
+
+test("a transfer without an order is still shown as unread", () => {
+  assert.deepEqual(read("udah aku transfer 30rb").unread.map(({ text }) => text), ["udah aku transfer 30rb"]);
 });
 
 // ---- What v0.2.0 left on people's phones: written by its own code, before anything was changed. ----

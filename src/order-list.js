@@ -1,6 +1,6 @@
 // The list of orders: plain data in, plain data out. Every function gives a new list and leaves the old one alone.
 import { formatNumber, formatQuantity } from "./format.js";
-import { createFee, createOrder, describeProblems, isBlank, summarize } from "./order-state.js";
+import { confirmDeposit, createFee, createOrder, describeClaim, describeProblems, isBlank, isDepositIn, summarize } from "./order-state.js";
 import { PLAIN_UNITS, SAME_UNIT } from "./order-words.js";
 import { coversLine } from "./pickup.js";
 
@@ -12,21 +12,11 @@ function packOrder(order) {
   return structuredClone({ ...rest, ignored: [...ignored] });
 }
 
-/** The order again, to go on with in the editor. It knows its place in the list. */
-export function openEntry({ id, order }) {
+/** The order again, to go on with in the editor. It knows its place in the list, and whether the DP came in. */
+export function openEntry({ id, order, payment }) {
   const { ignored, ...rest } = structuredClone(order);
+  if (rest.deposit) rest.deposit.isIn = payment !== "none";
   return { ...createOrder(), ...rest, ignored: new Set(ignored), listId: id };
-}
-
-// "bisa dp 50rb?" and "nanti DP 50rb" are not money that came in. "udah dp dulu 50rb" is.
-const PAID = /(?:^|[^\p{L}])(?:udah|sudah|udh|sdh|dah|masuk|ditransfer)(?!\p{L})/iu;
-const NOT_PAID_YET = /(?:^|[^\p{L}])(?:nanti|ntar|besok|bsk|lusa|mau|bisa|boleh|kalau|kalo|klo|minta|mohon|tolong|dulu|harus|wajib|min|minimal|belum|blm|berapa|brp)(?!\p{L})/iu;
-
-function isPaidDeposit(deposit) {
-  if (!deposit || deposit.value === null) return false;
-  if (deposit.source === null) return true; // typed in the DP field
-  if (deposit.source.includes("?") || /(?:^|[^\p{L}])(?:belum|blm)(?!\p{L})/iu.test(deposit.source)) return false;
-  return PAID.test(deposit.source) || !NOT_PAID_YET.test(deposit.source);
 }
 
 /**
@@ -35,7 +25,7 @@ function isPaidDeposit(deposit) {
  */
 export function addEntry(entries, order, { id, addedAt, isExample = false, entry } = {}) {
   const added = entry ?? {
-    id, addedAt, isExample, isCancelled: false, payment: isPaidDeposit(order.deposit) ? "deposit" : "none", paidAmount: null, order: packOrder(order),
+    id, addedAt, isExample, isCancelled: false, payment: isDepositIn(order.deposit) ? "deposit" : "none", paidAmount: null, order: packOrder(order),
   };
   return sortEntries([...entries.filter((other) => other.id !== added.id), added]);
 }
@@ -47,13 +37,14 @@ const sortEntries = (entries) => [...entries].sort((a, b) => {
 
 const change = (entries, id, update) => entries.map((entry) => (entry.id === id ? { ...entry, ...update(entry) } : entry));
 
-/** The corrected order takes the place of the old one. What was paid stays what was paid. */
+/** The corrected order takes the place of the old one. What was paid stays what was paid, and new chat text adds nothing to it. */
 export function updateEntry(entries, id, order) {
   return sortEntries(change(entries, id, (entry) => {
     let { payment } = entry;
-    const isNewDeposit = order.deposit?.value !== entry.order.deposit?.value && isPaidDeposit(order.deposit);
-    if (payment === "none" && isNewDeposit) payment = "deposit";
-    if (payment === "deposit" && !order.deposit) payment = "none";
+    const { deposit } = order;
+    const isOnlySaid = !isDepositIn(deposit) && deposit?.value !== entry.order.deposit?.value;
+    if (payment === "none" && isDepositIn(deposit)) payment = "deposit";
+    if (payment === "deposit" && (!deposit || deposit.isIn === false || isOnlySaid)) payment = "none";
     return { payment, order: packOrder(order) };
   }));
 }
@@ -62,7 +53,7 @@ export function setPayment(entries, id, payment) {
   return change(entries, id, ({ order }) => {
     const isEmptyDeposit = order.deposit && order.deposit.value === null && order.deposit.source === null;
     let { deposit } = order;
-    if (payment === "deposit") deposit ??= createFee(null);
+    if (payment === "deposit") deposit = confirmDeposit(order);
     else if (isEmptyDeposit) deposit = null;
     return { payment, paidAmount: payment === "paid" ? Math.max(0, summarize(order).total) : null, order: { ...order, deposit } };
   });
@@ -81,10 +72,11 @@ export function describeEntry({ id, order, payment, paidAmount, isCancelled, isE
   const deposit = order.deposit?.value ?? null;
   const moneyIn = payment === "paid" ? paidAmount : payment === "deposit" ? deposit ?? 0 : 0;
   const problem = describeOpen(order) || describeDifference(payment, total - moneyIn);
+  const claim = describeClaim(order, payment);
   return {
     id, isCancelled, isExample, buyer: order.buyer.trim(), items: rows.map(describeRow).join(", "), pickup: order.pickup,
     total, isComplete, problem, payment, deposit, moneyIn, toCome: Math.max(0, total - moneyIn),
-    paymentNote: payment === "none" && deposit !== null ? `DP ${formatNumber(deposit)} belum ditandai masuk` : "",
+    claim, paymentNote: payment === "none" && deposit !== null && !claim ? `DP ${formatNumber(deposit)} belum ditandai masuk` : "",
   };
 }
 

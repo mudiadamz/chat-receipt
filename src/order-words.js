@@ -58,7 +58,8 @@ export const DAY_WORDS = words(`
 // After an item these start another sentence: "2 risol 5rb kirim jam 10".
 export const TAIL_WORDS = words(`
   kirim kirimnya kirimin dikirim antar anter antarnya diantar dianter diambil diambilnya ambilnya buat untuk utk jam
-  pukul tgl tanggal alamat alamatnya jl jln nanti besok bsk lusa catatan note nb nanya bayar bayarnya transfer tf trf sisa sisanya`);
+  pukul tgl tanggal alamat alamatnya jl jln nanti besok bsk lusa catatan note nb nanya bayar bayarnya transfer tf trf sisa sisanya
+  dibayar ditransfer ditf lunas lunasin dilunasin dilunasi pelunasan pembayaran`);
 
 // With one of these, a number is not about an item, so the line goes to the reader.
 export const NOT_AN_ITEM = words(`
@@ -68,7 +69,14 @@ export const NOT_AN_ITEM = words(`
   ganti diganti ubah diubah tukar kurangi dikurangi kurangin sisa sisanya termasuk include incl trmsk menit mnt
   km berapa brp budget bajet nomor nomer kemarin kmrn gajadi gakjadi maksimal minimal max kembaliin lunas lebih lebihnya
   kelebihan minus refund utang hutang utangnya titip poin gratis bonus
-  bukan kalau kalo klo`);
+  bukan kalau kalo klo masuk ditf lunasin dilunasin dilunasi pelunasan pelunasannya kubayar kutransfer pembayaran pembayarannya`);
+
+// What a line about money that was sent may say, besides the amount: "udah tf ke bca 30rb ya kak".
+export const CLAIM_WORDS = words(`
+  lunas lunasin dilunasin dilunasi kulunasin pelunasan pelunasannya bayar dibayar kubayar bayarin dibayarin pembayaran pembayarannya
+  transfer tranfer trasfer trnsfr dtransfer ditransfer kutransfer transferin transferan transferannya transfernya tf ditf tfnya trf dp dpnya uang uangnya duit duitnya muka
+  dp-nya di bukti buktinya masuk kirim dikirim ke via lewat pakai pake rekening rek bca bri bni bsi mandiri gopay ovo dana shopeepay qris
+  barusan baru tadi td pagi siang sore malam kemarin pas berikut setengah separuh separo sebagian langsung full melakukan dilakukan berhasil nggih njih sampun nya sisa sisanya kekurangan kekurangannya wes wis uda tak`);
 
 // Where to bring it. The numbers behind these on the same line are house numbers and postcodes.
 export const PLACE_WORDS = words(`

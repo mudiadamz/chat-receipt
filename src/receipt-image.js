@@ -106,7 +106,7 @@ function layOut(context, receipt) {
 
   if (receipt.deposit) {
     y += 28;
-    pair("DP", receipt.deposit, { step: 26 });
+    pair(receipt.depositLabel, receipt.deposit, { step: 26 });
     if (receipt.remainder) pair("Sisa", receipt.remainder, { style: font(800, 19), step: 14 });
     else y -= 12;
   }

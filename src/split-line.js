@@ -15,7 +15,8 @@ export const findFee = (text) => FEE_WORDS.find(([, pattern]) => pattern.test(te
 const SEPARATOR = /[;|]|\s\/\s|,|\+|&|(?<w>\s(?:dan|sama|trus|terus|lalu)(?=\s))|[.!?]+(?=\s)/giu;
 const ABBREVIATION = /(?:^|[\s(])(?:rp|jl|jln|no|gg|tgl|hp|telp|dr|bpk|ny|kec|kel|a\.n)$/i;
 const HOW_MUCH = "(?:(?:total|totalnya|jadi|jadinya|semua|semuanya)\\s+)?(?:berapa|brp)";
-const TAIL = new RegExp(`\\s(?=(?:${[...TAIL_WORDS].join("|")}|${HOW_MUCH})(?![\\p{L}\\p{N}]))`, "iu");
+const NOT_PAID = "(?:belum|blm)\\s+(?:aku\\s+|saya\\s+)?(?:lunas|bayar|dibayar|transfer|ditransfer|tf|trf|dp)";
+const TAIL = new RegExp(`\\s(?=(?:${[...TAIL_WORDS].join("|")}|${HOW_MUCH}|${NOT_PAID}|\\((?:lunas|${NOT_PAID}))(?![\\p{L}\\p{N}]))`, "iu");
 const NEW_SUBJECTS = [TAIL, ...FEE_WORDS.map(([, pattern]) => pattern)];
 
 /** Pieces of a line that can each be read alone: { text, start, end }. */
