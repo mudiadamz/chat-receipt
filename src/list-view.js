@@ -1,7 +1,7 @@
 // The list on the page: one row per order, the totals above it, and what has to be made below it.
 import { button, byId, copyText, element, showQuestion } from "./dom.js";
 import { formatNumber, readPrice } from "./format.js";
-import { NO_NAME, describeCount, describeOpenOrders, describeTotal, listText } from "./list-text.js";
+import { NO_NAME, describeCount, describeOpenOrders, describeTotal, listText, paymentHint } from "./list-text.js";
 import { cancelEntry, describeEntry, itemsToPrepare, removeEntry, setDeposit, setPayment, sumUp, addEntry } from "./order-list.js";
 import { createFee } from "./order-state.js";
 import { formatPickup } from "./pickup.js";
@@ -86,7 +86,8 @@ export function createListView(store, { onopen, isBoxInUse }) {
     if (facts.problem) row.append(element("p", { className: "order-problem", textContent: facts.problem }));
     row.append(createPayment(facts, name));
     if (facts.payment === "deposit") row.append(createDeposit(entry, facts, name));
-    if (facts.paymentNote) row.append(element("p", { className: "note", textContent: `${facts.paymentNote}. Sudah masuk? Ketuk DP.` }));
+    const hint = paymentHint(facts);
+    if (hint) row.append(element("p", { className: "claim", textContent: hint }));
     row.append(element("div", { className: "order-actions" },
       act("open", "Ubah", () => {
         if (!isBoxInUse()) return onopen(entry);

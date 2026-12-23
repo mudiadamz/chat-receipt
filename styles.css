@@ -149,6 +149,10 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 #actions { max-width: 25rem; margin: 1rem auto 0; }
 .problem { margin-bottom: .7rem; padding: .7rem .9rem; border-radius: var(--radius); background: #fff; color: var(--alert); font-weight: 700; }
 .problem.is-ready { padding: 0; background: none; color: var(--ink); }
+/* What the buyer says about payment: something to check, not something that went wrong. */
+.claim { margin-top: .6rem; padding: .6rem .8rem; border-radius: var(--radius); background: var(--yellow-soft); font-weight: 600; overflow-wrap: anywhere; }
+#claim { margin: 0 0 .9rem; }
+#claim-confirm { margin-top: .5rem; }
 #send { width: 100%; min-height: 3.4rem; font-size: 1.1rem; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
 .two .button { padding: .6rem .4rem; }

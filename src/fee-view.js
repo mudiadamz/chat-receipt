@@ -30,7 +30,8 @@ export function createFeeView({ kind, label }, onchange) {
         ...(fee.question?.options ?? (kind === "shipping" ? [5_000, 10_000, 15_000] : [])).map((value) => ({ label: formatNumber(value), value })),
         { label: `Tanpa ${kind === "deposit" ? label : label.toLowerCase()}`, value: NOTHING },
       ] : [],
-      onpick: (value) => onchange(value === NOTHING ? null : createFee(value)),
+      // The amount of a DP in the chat is clear now, but not whether it came in. So it stays a DP from the chat.
+      onpick: (value) => onchange(value === NOTHING ? null : { ...createFee(value), source: kind === "deposit" ? fee.source : null }),
     });
   }
 

@@ -6,7 +6,7 @@ import { createListStore } from "../src/list-store.js";
 import { describePayment, listText, paymentHint } from "../src/list-text.js";
 import { addEntry, describeEntry, openEntry, setPayment, sumUp, updateEntry } from "../src/order-list.js";
 import { confirmDeposit, createFee, createOrder, describeClaim, describeProblems, readChat, summarize } from "../src/order-state.js";
-import { buildReceipt, receiptText } from "../src/receipt.js";
+import { buildReceipt, claimHint, receiptText } from "../src/receipt.js";
 import { createSavedOrder } from "../src/saved-order.js";
 
 const NOW = new Date(2026, 11, 23, 15, 0);
@@ -179,6 +179,21 @@ test("one tap under the receipt, or typing the DP, puts it on the receipt and co
   const typed = Object.assign(read("10 risol 6rb"), { deposit: createFee(20_000) });
   assert.match(receiptOf(typed), /\nDP: 20\.000\n\*Sisa: Rp 40\.000\*$/);
   assert.equal(facts(listOf(typed)).moneyIn, 20_000);
+});
+
+test("under the receipt, before the order is in the list, the seller sees what the buyer says", () => {
+  const hint = (text, payment) => claimHint(read(`10 risol 6rb\n${text}`), payment);
+  assert.deepEqual(hint("sudah lunas ya kak"), { text: "Pembeli bilang sudah lunas. Kalau uangnya sudah masuk, ketuk Lunas di daftar pesanan.", canConfirm: false });
+  assert.deepEqual(hint("sudah dp 50rb"), { text: "Pembeli bilang sudah DP Rp 50.000. Uangnya sudah masuk?", canConfirm: true });
+  assert.deepEqual(hint("udah aku transfer 30rb"), { text: "Pembeli bilang sudah transfer Rp 30.000. Uangnya sudah masuk?", canConfirm: true });
+  assert.deepEqual(hint("udah dp ya kak"), { text: "Pembeli bilang sudah DP. Kalau uangnya sudah masuk, isi jumlahnya di kolom DP.", canConfirm: false });
+  assert.deepEqual(hint("dp dulu 50rb ya"), { text: "DP Rp 50.000 baru disebut di chat. Uangnya sudah masuk?", canConfirm: true });
+  for (const text of ["makasih ya", "belum lunas ya"]) assert.equal(hint(text), null, text);
+  assert.equal(hint("sudah lunas ya kak", "paid"), null); // opened from the list, where it is marked as paid
+  const confirmed = read("10 risol 6rb\nsudah dp 50rb");
+  confirmed.deposit = confirmDeposit(confirmed);
+  assert.equal(claimHint(confirmed), null);
+  assert.equal(claimHint(Object.assign(read("10 risol 6rb"), { deposit: createFee(20_000) })), null);
 });
 
 test("an order opened from the list keeps what the seller said about the money", () => {

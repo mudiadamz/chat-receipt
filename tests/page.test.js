@@ -34,6 +34,11 @@ test("a new visitor sees no list", () => {
   assert.match(html, /<a[^>]*id="to-list"[^>]* hidden>/);
 });
 
+test("the place for what the buyer says is there, empty and hidden", () => {
+  assert.match(html, /<div[^>]*id="claim"[^>]* hidden>/);
+  assert.match(html, /<button[^>]*id="claim-confirm"[^>]*>Ya, sudah masuk<\/button>/);
+});
+
 test("typed text never becomes HTML", () => {
   for (const [name, code] of scripts) {
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/, name);

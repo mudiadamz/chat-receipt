@@ -8,9 +8,9 @@ import { NO_NAME } from "./list-text.js";
 import { NOT_KEPT, createListView } from "./list-view.js";
 import { createMemoryView } from "./memory-view.js";
 import { addEntry, findSame, openEntry, updateEntry } from "./order-list.js";
-import { addRow, createOrder, describeProblems, readChat, summarize } from "./order-state.js";
+import { addRow, confirmDeposit, createOrder, describeProblems, readChat, summarize } from "./order-state.js";
 import { createPriceMemory } from "./price-memory.js";
-import { buildReceipt, receiptFileName, receiptText } from "./receipt.js";
+import { buildReceipt, claimHint, receiptFileName, receiptText } from "./receipt.js";
 import { drawReceipt, receiptFile } from "./receipt-image.js";
 import { createRowView } from "./row-view.js";
 import { createSavedOrder } from "./saved-order.js";
@@ -47,7 +47,8 @@ function readText(options) {
 }
 
 function changeFee(kind, fee) {
-  if (order[kind]?.source) order.ignored.add(`${kind}|${order[kind].source}`);
+  const source = order[kind]?.source;
+  if (source && fee?.source !== source) order.ignored.add(`${kind}|${source}`);
   order[kind] = fee;
   render();
 }
@@ -67,6 +68,7 @@ function render() {
   for (const [kind, view] of feeViews) view.update(order[kind], summary[kind]);
   setValue(buyer, order.buyer);
   renderReceipt(summary);
+  renderClaim();
   renderBar();
   renderKeep();
   memoryView.update();
@@ -158,6 +160,13 @@ function renderReceipt(summary) {
   byId("bar-total").textContent = `Rp ${formatNumber(summary.total)}`;
   byId("total-bar").classList.toggle("has-problem", Boolean(problem));
   say("");
+}
+
+function renderClaim() {
+  const hint = claimHint(order, findEdited()?.payment === "paid" ? "paid" : undefined);
+  byId("claim").hidden = !hint;
+  byId("claim-text").textContent = hint?.text ?? "";
+  byId("claim-confirm").hidden = !hint?.canConfirm;
 }
 
 // ---- Sending, saving, copying ------------------------------------------------
@@ -325,6 +334,7 @@ buyer.addEventListener("input", () => {
   Object.assign(order, { buyer: buyer.value, isBuyerTyped: true });
   render();
 });
+byId("claim-confirm").addEventListener("click", () => changeFee("deposit", confirmDeposit(order)));
 byId("send").addEventListener("click", () => send().catch(failed));
 byId("save").addEventListener("click", () => save().catch(failed));
 byId("copy").addEventListener("click", copy);

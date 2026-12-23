@@ -1,7 +1,7 @@
 // The receipt as plain data. The picture and the text for WhatsApp are both made
 // from it, so they can never show different numbers.
 import { formatDate, formatNumber, formatQuantity } from "./format.js";
-import { isDepositIn, needsChoice, rowAmount, summarize } from "./order-state.js";
+import { describeClaim, isDepositIn, needsChoice, rowAmount, summarize } from "./order-state.js";
 
 const NO_PRICE = "belum ada harga";
 const noAmount = (row) => (needsChoice(row) ? "harga belum jelas" : NO_PRICE);
@@ -29,6 +29,20 @@ export function buildReceipt(order, { shop, buyer, date }) {
     deposit: order.deposit ? feeText(order.deposit, summary.deposit) : null,
     remainder: summary.isComplete && summary.remainder !== null && !isOnlySaid ? `Rp ${formatNumber(summary.remainder)}` : null,
   };
+}
+
+/**
+ * What the seller has to know before sending it: money that is only named in the chat.
+ * @param {"none"|"deposit"|"paid"} [payment] what the list says about this order, when it is in there
+ * @returns {{text: string, canConfirm: boolean}|null} `canConfirm`: one tap can put this DP on the receipt
+ */
+export function claimHint(order, payment) {
+  const claim = describeClaim(order, payment);
+  if (claim?.payment === "paid") return { text: `${claim.text}. Kalau uangnya sudah masuk, ketuk Lunas di daftar pesanan.`, canConfirm: false };
+  if (claim?.amount === null) return { text: `${claim.text}. Kalau uangnya sudah masuk, isi jumlahnya di kolom DP.`, canConfirm: false };
+  if (claim) return { text: `${claim.text}. Uangnya sudah masuk?`, canConfirm: true };
+  if (payment === "paid" || !order.deposit?.value || isDepositIn(order.deposit)) return null;
+  return { text: `DP Rp ${formatNumber(order.deposit.value)} baru disebut di chat. Uangnya sudah masuk?`, canConfirm: true };
 }
 
 function feeText(fee, value) {
