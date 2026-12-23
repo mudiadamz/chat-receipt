@@ -1,0 +1,169 @@
+// The order on the page: what was read from the chat plus what was changed by hand.
+import { formatNumber } from "./format.js";
+import { parseOrder } from "./parse-order.js";
+
+const FEES = ["shipping", "discount", "deposit"];
+
+export function createOrder() {
+  return {
+    text: "", sender: null, senders: [], rows: [], unread: [], shipping: null, discount: null, deposit: null,
+    statedTotal: null, buyer: "", ignored: new Set(),
+  };
+}
+
+/** A fee typed by hand has no source, so new chat text does not take it away. */
+export const createFee = (value) => ({ value, percent: null, question: null, source: null });
+
+/**
+ * Read the chat again after every change of the text. Lines that did not change
+ * keep their row, with everything edited in it.
+ * @param {object} previous the order so far
+ * @param {string} text the whole chat
+ * @param {{sender?: string, memory?: {get: Function}}} options sender: a name, "" for everyone, undefined for no choice yet
+ */
+export function readChat(previous, text, { sender = previous.sender, memory } = {}) {
+  const base = isAnotherOrder(previous.text, text) ? createOrder() : previous;
+  const chosen = base === previous ? sender : null;
+  const parsed = parseOrder(text, { sender: chosen });
+  const known = new Map(base.rows.map((row) => [row.key, row]));
+  const uniqueKey = countKeys();
+  const rows = parsed.items
+    .map((item) => ({ ...item, key: uniqueKey(`${item.source}|${item.name}`) }))
+    .filter((item) => !base.ignored.has(item.key))
+    .map((item) => known.get(item.key) ?? createRow(item, memory));
+  const order = {
+    ...base, text, sender: chosen, senders: parsed.senders, statedTotal: parsed.statedTotal,
+    rows: [...rows, ...base.rows.filter((row) => row.isManual)],
+    unread: parsed.unread
+      .map((entry) => ({ ...entry, key: uniqueKey(`unread|${entry.text}`) }))
+      .filter((entry) => !base.ignored.has(entry.key)),
+    buyer: base.buyer || guessBuyer(parsed.senders, chosen),
+  };
+  for (const kind of FEES) order[kind] = mergeFee(base, parsed, kind);
+  return order;
+}
+
+/** Add a row by hand. It stays when the text changes, until another order is pasted. */
+export function addRow(order, fields = {}) {
+  const row = {
+    key: `manual|${order.rows.length}|${Math.random()}`, name: "", unit: "", qty: 1, price: null, basis: "each",
+    basisIsClear: true, question: null, source: null, fromMemory: false, isManual: true, ...fields,
+  };
+  order.rows.push(row);
+  return row;
+}
+
+function createRow(item, memory) {
+  const row = { ...item, fromMemory: false, isManual: false };
+  const remembered = item.price === null && !item.question ? memory?.get(item) ?? null : null;
+  if (remembered === null) return row;
+  return { ...row, price: remembered, basis: "each", basisIsClear: true, fromMemory: true };
+}
+
+function countKeys() {
+  const seen = new Map();
+  return (text) => {
+    const count = (seen.get(text) ?? 0) + 1;
+    seen.set(text, count);
+    return `${count}|${text}`;
+  };
+}
+
+// Typing changes a little at a time. When less than half of the old text is left
+// at the start and the end, this is the next buyer: old rows and names must go.
+function isAnotherOrder(before, after) {
+  const old = before.trim();
+  const now = after.trim();
+  if (!old || old === now) return false;
+  if (!now) return true;
+  const shortest = Math.min(old.length, now.length);
+  let start = 0;
+  while (start < shortest && old[start] === now[start]) start++;
+  let end = 0;
+  while (end < shortest - start && old.at(-1 - end) === now.at(-1 - end)) end++;
+  return start + end < Math.min(old.length / 2, 200) && old.length > 3;
+}
+
+function guessBuyer(senders, chosen) {
+  const name = chosen || (senders.length === 1 ? senders[0] : "");
+  return /\p{L}/u.test(name) ? name : ""; // not a phone number
+}
+
+function mergeFee(base, parsed, kind) {
+  const before = base[kind];
+  const now = parsed[kind];
+  if (!now || base.ignored.has(`${kind}|${now.source}`)) return before && before.source === null ? before : null;
+  return before && (before.source === now.source || before.source === null) ? before : now;
+}
+
+/** What one row costs, or null while its price or quantity is missing. */
+export function rowAmount({ qty, price, basis }) {
+  if (price === null || !(qty > 0)) return null;
+  return basis === "total" ? price : Math.round(qty * price);
+}
+
+export const isBlank = (row) => !row.name.trim() && row.price === null && !row.question;
+
+export function summarize(order) {
+  const rows = order.rows.filter((row) => !isBlank(row));
+  const missing = rows.filter((row) => rowAmount(row) === null);
+  const goods = rows.reduce((sum, row) => sum + (rowAmount(row) ?? 0), 0);
+  const feeValue = (fee) => (fee?.percent ? Math.round((goods * fee.percent) / 100) : fee?.value ?? 0);
+  const missingFees = FEES.filter((kind) => order[kind] && order[kind].value === null && !order[kind].percent);
+  const [shipping, discount, deposit] = FEES.map((kind) => feeValue(order[kind]));
+  const total = goods + shipping - discount;
+  return {
+    rows, missing, missingFees, goods, shipping, discount, deposit, total,
+    remainder: order.deposit && !missingFees.includes("deposit") ? total - deposit : null,
+    isComplete: missing.length === 0 && missingFees.length === 0,
+  };
+}
+
+const FEE_NAMES = { shipping: "ongkir", discount: "diskon", deposit: "DP" };
+
+/** One plain sentence about why the total may be wrong, or "" when nothing stands out. */
+export function describeProblems(order) {
+  const summary = summarize(order);
+  const unread = order.unread.length > 0 ? `${order.unread.length} tulisan belum kebaca` : "";
+  if (summary.rows.length === 0) return unread ? `Belum ada barangnya, dan ${unread}.` : "Belum ada barangnya.";
+  if (!summary.isComplete) {
+    const missing = describeMissing(summary);
+    return `Belum lengkap: ${missing}${unread ? `, dan ${unread}` : ""}.`;
+  }
+  const problem = unread
+    || describeSenders(order) || describeRepeated(summary.rows) || describeTotals(order, summary);
+  return problem ? `Cek dulu: ${problem}.` : "";
+}
+
+function describeMissing({ missing, missingFees }) {
+  const names = [...missing.map((row) => row.name.trim() || "barang tanpa nama"), ...missingFees.map((kind) => FEE_NAMES[kind])];
+  if (names.length === 1) {
+    const isPriced = missing.length === 1 && missing[0].price !== null;
+    return `${names[0]} belum ada ${isPriced ? "jumlahnya" : missingFees.length === 1 && missingFees[0] !== "shipping" ? "angkanya" : "harganya"}`;
+  }
+  const others = missingFees.map((kind) => FEE_NAMES[kind]).join(" dan ");
+  if (missing.length === 0) return `${others} belum ada angkanya`;
+  return `${missing.length} barang${others ? ` dan ${others}` : ""} belum ada harganya`;
+}
+
+function describeSenders({ senders, sender }) {
+  if (senders.length < 2 || sender !== null) return "";
+  return `chat ini dari ${senders.length} orang, pilih pesanan siapa yang dihitung`;
+}
+
+function describeRepeated(rows) {
+  const counts = new Map();
+  for (const row of rows) {
+    const name = row.name.toLowerCase().trim();
+    counts.set(name, { name: row.name.trim(), count: (counts.get(name)?.count ?? 0) + 1 });
+  }
+  const repeated = [...counts.values()].find(({ name, count }) => name && count > 1);
+  return repeated ? `${repeated.name} tertulis ${repeated.count} kali, jangan sampai dobel` : "";
+}
+
+function describeTotals({ statedTotal }, { goods, total, remainder, discount }) {
+  if (total < 0 || discount > goods) return "diskonnya lebih besar dari belanjanya";
+  if (remainder !== null && remainder < 0) return "DP-nya lebih besar dari totalnya";
+  if (statedTotal === null || [total, goods].includes(statedTotal)) return "";
+  return `di chat tertulis total ${formatNumber(statedTotal)}, hitungan di sini ${formatNumber(total)}`;
+}

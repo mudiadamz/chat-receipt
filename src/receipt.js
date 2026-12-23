@@ -1,0 +1,73 @@
+// The receipt as plain data. The picture and the text for WhatsApp are both made
+// from it, so they can never show different numbers.
+import { formatDate, formatNumber, formatQuantity } from "./format.js";
+import { rowAmount, summarize } from "./order-state.js";
+
+const NO_PRICE = "belum ada harga";
+
+/** @param {{shop: string, buyer: string, date: Date}} details */
+export function buildReceipt(order, { shop, buyer, date }) {
+  const summary = summarize(order);
+  const fees = [];
+  if (order.shipping) fees.push({ label: "Ongkir", amount: feeText(order.shipping, summary.shipping) });
+  if (order.discount) {
+    const label = order.discount.percent ? `Diskon ${formatQuantity(order.discount.percent)}%` : "Diskon";
+    fees.push({ label, amount: feeText(order.discount, -summary.discount) });
+  }
+  return {
+    shop: shop.trim(), buyer: buyer.trim(), date, dateText: formatDate(date), isComplete: summary.isComplete,
+    lines: summary.rows.map(receiptLine),
+    textLines: summary.rows.map(textLine),
+    goods: fees.length > 0 ? formatNumber(summary.goods) : null,
+    fees,
+    totalLabel: summary.isComplete ? "Total" : "Baru terhitung",
+    total: `Rp ${formatNumber(summary.total)}`,
+    deposit: order.deposit ? feeText(order.deposit, summary.deposit) : null,
+    remainder: summary.isComplete && summary.remainder !== null ? `Rp ${formatNumber(summary.remainder)}` : null,
+  };
+}
+
+function feeText(fee, value) {
+  return fee.value === null && !fee.percent ? NO_PRICE : formatNumber(value);
+}
+
+function receiptLine(row) {
+  const amount = rowAmount(row);
+  const count = `${formatQuantity(row.qty ?? 0)}${row.unit ? ` ${row.unit}` : ""}`;
+  let detail = `${count} x ${formatNumber(row.price ?? 0)}`;
+  if (amount === null) detail = row.unit ? count : `${count} buah`;
+  else if (row.basis === "total") detail = `${row.unit ? count : `${count} buah`}, harga semuanya`;
+  return { name: row.name.trim() || "Barang", detail, amount: amount === null ? NO_PRICE : formatNumber(amount) };
+}
+
+/** The same receipt as text, with the *bold* marks of WhatsApp. */
+export function receiptText(receipt) {
+  const blocks = [
+    [`*${receipt.shop || "Nota pesanan"}*`, receipt.buyer && `Nota untuk ${receipt.buyer}`, receipt.dateText],
+    receipt.textLines,
+    [
+      receipt.goods && `Belanja: ${receipt.goods}`,
+      ...receipt.fees.map((fee) => `${fee.label}: ${fee.amount}`),
+      `*${receipt.totalLabel}: ${receipt.total}${receipt.isComplete ? "" : " (belum lengkap)"}*`,
+      receipt.deposit && `DP: ${receipt.deposit}`,
+      receipt.remainder && `*Sisa: ${receipt.remainder}*`,
+    ],
+  ];
+  return blocks.map((lines) => lines.filter(Boolean).join("\n")).join("\n\n");
+}
+
+function textLine(row) {
+  const amount = rowAmount(row);
+  const count = formatQuantity(row.qty ?? 0);
+  const what = `${count} ${row.unit || "x"} ${row.name.trim() || "Barang"}`;
+  if (amount === null) return `${what} = ${NO_PRICE}`;
+  const each = row.basis === "each" && row.qty !== 1 ? ` @ ${formatNumber(row.price)}` : "";
+  return `${what}${each} = ${formatNumber(amount)}`;
+}
+
+export function receiptFileName({ buyer, date }) {
+  const name = buyer.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const pad = (value) => String(value).padStart(2, "0");
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return ["nota", name, day].filter(Boolean).join("-") + ".png";
+}
