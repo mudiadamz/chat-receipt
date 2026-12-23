@@ -8,6 +8,7 @@ import { createPriceMemory } from "./price-memory.js";
 import { buildReceipt, receiptFileName, receiptText } from "./receipt.js";
 import { drawReceipt, receiptFile } from "./receipt-image.js";
 import { createRowView } from "./row-view.js";
+import { createSavedOrder } from "./saved-order.js";
 
 const EXAMPLE = "Halo kak, mau pesan\n2 risol 5rb\n1 kopi goceng\n3 es teh 4rb\nongkir 10rb\nmakasih ya";
 const SHOP_KEY = "chat-receipt.shop";
@@ -16,6 +17,7 @@ const FEES = [{ kind: "shipping", label: "Ongkir" }, { kind: "discount", label: 
 const storage = openStorage();
 const memory = createPriceMemory(storage);
 const memoryView = createMemoryView(memory);
+const savedOrder = createSavedOrder(storage, EXAMPLE);
 const rowViews = new Map();
 const chat = byId("chat");
 const shop = byId("shop");
@@ -44,6 +46,7 @@ function changeFee(kind, fee) {
 
 function render() {
   const summary = summarize(order);
+  savedOrder.save(order);
   const hasText = chat.value.trim() !== "";
   const hasOrder = order.rows.length > 0 || order.unread.length > 0;
   byId("try-example").hidden = hasText;
@@ -257,4 +260,24 @@ new IntersectionObserver(([entry]) => {
 }, { rootMargin: "1000000px 0px 0px" }).observe(byId("actions"));
 
 shop.value = storage?.getItem(SHOP_KEY) ?? "";
-readText(); // some browsers bring back the text after going back to the page
+start();
+
+// Go on where the seller was. Some browsers bring back the text themselves after going back to the page.
+function start() {
+  const kept = savedOrder.load();
+  if (!kept) {
+    readText();
+    return;
+  }
+  const typed = chat.value;
+  try {
+    chat.value = kept.text;
+    order = kept;
+    readText();
+  } catch { // whatever is wrong with it, the page must open
+    savedOrder.clear();
+    chat.value = typed;
+    order = createOrder();
+    readText();
+  }
+}

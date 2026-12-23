@@ -116,6 +116,7 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 .rows { margin-top: .5rem; border-top: 2px solid var(--ink); }
 .row { padding: .8rem 0 .9rem; border-bottom: 1.5px solid var(--line); }
 .line { display: flex; align-items: center; gap: .5rem; }
+.row .line { flex-wrap: wrap; } /* "3 meter semuanya 60.000 60.000" is too wide for a small phone */
 .row .line + .line { margin-top: .5rem; }
 .row .name { flex: 1; min-width: 0; font-weight: 700; }
 .row .quantity { flex: none; width: 3.6rem; text-align: center; }

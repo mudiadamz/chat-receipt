@@ -20,6 +20,13 @@ test("nothing is loaded from or sent to another host", () => {
   }
 });
 
+test("the page says that the chat is kept on this phone, and which button removes it", () => {
+  const [, sentence] = html.match(/<p class="privacy">([^<]+)<\/p>\s*<noscript>/);
+  assert.match(sentence, /tidak dikirim ke mana pun/);
+  assert.match(sentence, /tersimpan di HP ini sampai kamu ketuk Kosongkan/);
+  assert.match(html, /<button[^>]*id="clear-all"[^>]*>Kosongkan<\/button>/);
+});
+
 test("typed text never becomes HTML", () => {
   for (const [name, code] of scripts) {
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/, name);

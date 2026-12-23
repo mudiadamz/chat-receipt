@@ -71,7 +71,7 @@ function countKeys() {
 
 // Typing changes a little at a time. When less than half of the old text is left
 // at the start and the end, this is the next buyer: old rows and names must go.
-function isAnotherOrder(before, after) {
+export function isAnotherOrder(before, after) {
   const old = before.trim();
   const now = after.trim();
   if (!old || old === now) return false;
