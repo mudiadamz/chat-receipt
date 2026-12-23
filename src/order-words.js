@@ -95,6 +95,23 @@ export const TALK_FIRST = words(`
   sama2 sama-sama biar supaya karena soalnya semuanya semua mohon untuk utk buat rumah rumahnya sisa sisanya tulis
   tulisan tulisannya ucapan ucapannya less pesanan orderan`);
 
+// For a name alone on a line, with its price on the next. With one of these the line is talk, an address or a
+// heading, not the name of an item. Some only say so in front: "rumah Bu Tuti", but "sepatu sekolah".
+export const NEVER_IN_A_NAME = words(`
+  perumahan perum komplek kompleks apartemen apartment kelurahan kecamatan kabupaten cluster
+  kayak biasanya sebentar bentar bntr kabar kabarnya kangen macet jemput otw banget bgt mantap mantul asik asyik
+  dibungkus bungkusin dipisah pisahin dikasih omitted disertakan`);
+export const NEVER_STARTS_A_NAME = words(`
+  rumah kantor sekolah masjid gedung ruko kost kosan kos desa dusun kota dekat sebelah seberang samping belakang
+  rincian rekap rekapan detail nota invoice struk kuitansi catatan keterangan hujan`);
+export const CITIES = words(`
+  jakarta jaksel jakbar jaktim jakut jakpus bogor depok tangerang tangsel bekasi bandung cimahi cirebon semarang solo surakarta
+  yogyakarta jogja yogya sleman bantul surabaya sidoarjo gresik malang medan palembang pekanbaru padang batam lampung makassar
+  manado denpasar bali balikpapan samarinda banjarmasin pontianak`);
+export const PEOPLE = words(`
+  kak kaka kakak ka kk bang abang bng bu ibu bun bunda pak bapak bpk mba mbak mbk mas sis sist gan bro om tante neng min mimin admin`);
+export const PRONOUNS = words("saya sy aku ak gw gue kamu kita kami dia mereka");
+
 export const GOLD_OR_SCREEN = words("emas gold karat kadar tv layar monitor led kamera cctv video");
 
 // "kue2", "masing2": a 2 that doubles the word, not a quantity.

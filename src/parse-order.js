@@ -8,6 +8,7 @@ import {
   ALREADY_IN, COUNT_UNITS, DEPOSIT, DISCOUNT, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, SHIPPING, TAIL_WORDS,
   TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
 } from "./order-words.js";
+import { joinTwoLines } from "./two-lines.js";
 
 const FEES = [["shipping", SHIPPING], ["discount", DISCOUNT], ["deposit", DEPOSIT]];
 const alone = (pattern) => new RegExp(`(^|[^\\p{L}\\p{N}])(${pattern.source})(?![\\p{L}\\p{N}])`, "iu");
@@ -37,13 +38,20 @@ const LIST_NUMBER = /^(\d{1,3})\s*[.)](?:\s*(?=\p{L})|\s+(?=\d))/u;
  * }}
  */
 export function parseOrder(text, { sender } = {}) {
-  const order = {
-    items: [], shipping: null, discount: null, deposit: null, statedTotals: [], unread: [], senders: [],
-  };
-  for (const line of readLines(String(text ?? ""), order.senders)) {
+  const order = createEmpty();
+  for (const line of joinTwoLines(readLines(String(text ?? ""), order.senders), readAlone)) {
     if (sender && line.sender && line.sender !== sender) continue;
-    readLine(line, order);
+    if (line.item) order.items.push(line.item);
+    else readLine(line, order);
   }
+  return order;
+}
+
+const createEmpty = () => ({ items: [], shipping: null, discount: null, deposit: null, statedTotals: [], unread: [], senders: [] });
+
+function readAlone(line) {
+  const order = createEmpty();
+  readLine(line, order);
   return order;
 }
 
@@ -54,6 +62,7 @@ function readLines(text, senders) {
   const lines = [];
   let sender = null;
   let expected = 1;
+  let isAfterBlank = false;
   for (const raw of text.split(/\r\n|[\n\r\u2028\u2029]/)) {
     let line = cleanLine(raw);
     const copied = COPIED.exec(line);
@@ -62,7 +71,10 @@ function readLines(text, senders) {
       if (!senders.includes(sender)) senders.push(sender);
       line = line.slice(copied[0].length).trim();
     }
-    if (!line) continue;
+    if (!line) {
+      isAfterBlank = true;
+      continue;
+    }
     const numbered = LIST_NUMBER.exec(line);
     const bullet = BULLET.exec(line);
     let marker = "";
@@ -75,7 +87,8 @@ function readLines(text, senders) {
     } else if (bullet) {
       marker = bullet[0];
     }
-    lines.push({ text: line.slice(marker.length), sender, isListed: marker !== "", isUnclear });
+    lines.push({ text: line.slice(marker.length), sender, isListed: marker !== "", isNumbered: Boolean(numbered), isUnclear, isAfterBlank });
+    isAfterBlank = false;
   }
   return lines;
 }

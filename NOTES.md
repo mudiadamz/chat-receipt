@@ -22,12 +22,14 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360, 320 and 1280 p
 - Receipt as picture and as WhatsApp text, both made from the same data. An incomplete receipt says so on the picture itself.
 - 117 `node --test` tests. 87 were written before any code (the first commit holds them, failing). 30 came later, for things that were read wrong or needlessly refused.
 - "beras 5kg 70rb", "1/2 kg ayam 40rb", "kain 3 meter 60rb": kilos, litres and metres with a bare price are asked, per kilo (or metre) or for all, and do not count until chosen. "@14rb", "14rb/kg", "14rb perkilo", "20rb/meter" and exactly one kilo or metre stay clear.
+- "Risol mayo" on one line and "2 x 5.000" (or "2 pcs @5000", "5.000 x 2") on the next are one item, also in copied WhatsApp lines of the same person. Greetings, talk, people, addresses, lines with a quantity or price of their own, and amounts that come before their names are not joined.
 
 ## Left
 
 - Real phones: the share sheet, saving inside the browsers of other apps, and the keyboard were only simulated.
 - "kain 3m 60rb" is shown as unread, because "3m" can also be 3 million. Grams ("ayam 500 gr 40rb") are part of the name, so the price is for that pack. "1/2 lusin donat 60rb" counts as the price of a dozen, with the other reading one tap away.
-- "Risol mayo" on one line and "2 x 5.000" on the next are shown as two unread lines, not joined.
+- A name and its price on the next line are not joined when the name has a comma or a question mark, starts with "Kak" or "Bu", or when there is an empty line in between. A person or a shop just above a price ("Catering Sari", then "2 x 5.000") cannot be told from a product. "Risol dan lemper", then "2 x 5.000", is one item, as on one line.
+- A name in a bulleted list loses a last "mas" or bracket: "- ikan mas" becomes "ikan", "- nasi goreng (pedas)" becomes "nasi goreng (pedas". Found while trying chats for v0.1.1, not changed.
 - A name without a number ("risol mayo") is shown as unread. Small talk with unusual words is sometimes shown there too.
 - The text is gone when the phone closes the page in the background.
 - Next project: a daily stock recap that reuses `parseOrder`.
