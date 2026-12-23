@@ -154,9 +154,56 @@ test("odd input does not crash and stays fast", () => {
   for (const text of [undefined, null, "\n\n", "x", "@", "=", ",,,", "1/0 kg telur", "__proto__ 2 5rb", "]["]) {
     assert.ok(Array.isArray(parseOrder(text).items));
   }
-  for (const piece of ["a ", "1 ", "2 risol 5rb ", "2 risol 5rb\n", ",", "x", "dan ", "[", "1.\n", "lima "]) {
+  for (const piece of ["a ", "1 ", "2 risol 5rb ", "2 risol 5rb\n", ",", "x", "dan ", "[", "1.\n", "lima ",
+    "2 risol 5rb, ", "risol dan ", "total 5rb "]) {
     const start = performance.now();
     parseOrder(piece.repeat(Math.ceil(20_000 / piece.length)));
     assert.ok(performance.now() - start < 3_000, JSON.stringify(piece));
+  }
+});
+
+// When every item reads the whole line again, eight times the text is 64 times the work. Counted, not timed: the
+// letters handed to the functions that always go through all of them. The same on every computer, busy or not.
+function countLettersRead(text) {
+  let letters = 0;
+  const patched = [[String.prototype, "split"], [String.prototype, "replace"], [String.prototype, "matchAll"],
+    [String.prototype, "toLowerCase"], [RegExp.prototype, "test"]].map(([owner, name]) => {
+    const original = owner[name];
+    owner[name] = function count(...args) {
+      letters += name === "test" ? String(args[0]).length : this.length;
+      return original.apply(this, args);
+    };
+    return () => { owner[name] = original; };
+  });
+  try {
+    parseOrder(text);
+  } finally {
+    for (const restore of patched) restore();
+  }
+  return letters;
+}
+
+test("a longer line is not read again for every item in it", () => {
+  for (const piece of ["2 risol 5rb ", "risol 2 ", "2 risol 5rb, ", "Bandung 40123, ", "risol dan ", "risol, 2, ", "(a) , ", "lima a ",
+    "total 5rb ", "= 5rb ", "diskon 5rb kirim ", "2 risol 5rb\n"]) {
+    const [short, long] = [100, 800].map((times) => countLettersRead(piece.repeat(times)));
+    assert.ok(long < 10 * short, `${JSON.stringify(piece)}: ${(long / short).toFixed(1)} times the work for 8 times the text`);
+  }
+});
+
+// The rest can only be timed. Twice as slow as expected is still fine, and one quiet round out of four is enough.
+test("the time grows with the length of the text, not with its square", () => {
+  const time = (text) => {
+    const start = performance.now();
+    parseOrder(text);
+    return performance.now() - start;
+  };
+  const fastest = (text) => Math.min(time(text), time(text), time(text));
+  for (const [piece, end] of [["1 ", ""], ["2 risol 5rb ", ""], ["a", "b"]]) {
+    const text = (length) => piece.repeat(length / piece.length) + end;
+    const ratios = [];
+    do ratios.push(Math.round(fastest(text(16_000)) / fastest(text(2_000))));
+    while (ratios.at(-1) > 16 && ratios.length < 4);
+    assert.ok(ratios.at(-1) <= 16, `${JSON.stringify(piece)}: ${ratios.join(", ")} times as long for 8 times the text`);
   }
 });

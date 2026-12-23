@@ -34,7 +34,7 @@ test("typed text never becomes HTML", () => {
 });
 
 test("the parser modules know nothing about the page", () => {
-  for (const name of ["amounts.js", "number-words.js", "order-words.js", "order-tokens.js", "two-lines.js", "parse-order.js"]) {
+  for (const name of ["amounts.js", "number-words.js", "order-words.js", "order-tokens.js", "two-lines.js", "split-line.js", "parse-order.js"]) {
     assert.doesNotMatch(read(`src/${name}`), /\b(?:document|window|localStorage)\b/, name);
   }
 });
