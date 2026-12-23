@@ -1,0 +1,59 @@
+// Promises of the page that can be checked in its files.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const html = read("index.html");
+const scripts = readdirSync(new URL("../src/", import.meta.url)).map((name) => [name, read(`src/${name}`)]);
+
+test("nothing is loaded from or sent to another host", () => {
+  const policy = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)[1];
+  assert.match(policy, /default-src 'none'/);
+  assert.match(policy, /connect-src 'none'/);
+  for (const [, url] of html.matchAll(/<(?:script|link|img)\b[^>]*?(?:src|href)="([^"]+)"/g)) {
+    assert.ok(url.startsWith("./") || url === "https://mudiadamz.github.io/chat-receipt/", url);
+  }
+  assert.doesNotMatch(read("styles.css"), /url\(\s*["']?(?:https?:)?\/\//);
+  for (const [name, code] of scripts) {
+    assert.doesNotMatch(code, /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/, name);
+  }
+});
+
+test("typed text never becomes HTML", () => {
+  for (const [name, code] of scripts) {
+    assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/, name);
+  }
+});
+
+test("the parser modules know nothing about the page", () => {
+  for (const name of ["amounts.js", "number-words.js", "order-words.js", "order-tokens.js", "parse-order.js"]) {
+    assert.doesNotMatch(read(`src/${name}`), /\b(?:document|window|localStorage)\b/, name);
+  }
+});
+
+test("no lookbehind in regular expressions: iPhones before iOS 16.4 cannot load it", () => {
+  for (const [name, code] of scripts) assert.doesNotMatch(code, /\(\?<[=!]/, name);
+});
+
+test("description, link preview and icons are there", () => {
+  assert.match(html, /<html lang="id">/);
+  assert.match(html, /<meta name="description" content="[^"]{40,}"/);
+  for (const property of ["og:title", "og:description", "og:url", "og:image"]) {
+    assert.match(html, new RegExp(`<meta property="${property}" content="[^"]+"`), property);
+  }
+  const image = html.match(/property="og:image" content="https:\/\/mudiadamz\.github\.io\/chat-receipt\/([^"]+)"/)[1];
+  const png = readFileSync(new URL(`../${image}`, import.meta.url));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  for (const [, icon] of html.matchAll(/rel="(?:icon|apple-touch-icon)"[^>]*href="\.\/([^"]+)"/g)) {
+    assert.ok(statSync(new URL(`../${icon}`, import.meta.url)).size > 0, icon);
+  }
+});
+
+test("every field has a label", () => {
+  const labelled = new Set([...html.matchAll(/<label[^>]*\bfor="([^"]+)"/g)].map((match) => match[1]));
+  for (const [tag] of html.matchAll(/<(?:input|textarea)\b[^>]*>/g)) {
+    const id = tag.match(/\bid="([^"]+)"/)?.[1];
+    assert.ok(labelled.has(id) || /aria-label/.test(tag), tag);
+  }
+});
