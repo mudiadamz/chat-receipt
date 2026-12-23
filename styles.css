@@ -29,6 +29,7 @@ h1, h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 h1 { font-size: 1.4rem; line-height: 1.22; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
 h2 { font-size: 1.2rem; font-weight: 800; }
+h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
 
 /* ---- Fields and buttons ---- */
 input, textarea, button { font: inherit; color: inherit; }
@@ -88,6 +89,9 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 .paste { background: var(--yellow); }
 .paste .inner { padding-top: 1.1rem; padding-bottom: 1.5rem; }
 .brand { margin-bottom: .35rem; font-size: .95rem; font-weight: 700; }
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.top a { margin: -.7rem 0; padding: .7rem 0; color: inherit; font-size: .95rem; font-weight: 700; text-underline-offset: 3px; }
+.editing { margin-bottom: 1.2rem; padding: .6rem .8rem; border-radius: var(--radius); background: var(--yellow-soft); font-weight: 600; overflow-wrap: anywhere; }
 .paste textarea { margin-top: .9rem; }
 .paste-actions { margin-top: .75rem; }
 .paste-actions .button { width: 100%; }
@@ -152,6 +156,62 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 .message:empty { display: none; }
 .saved { display: block; width: 60%; margin: .7rem auto 0; }
 
+/* ---- Putting the order in the list ---- */
+.keep { max-width: 25rem; margin: 1.5rem auto 0; padding-top: 1.2rem; border-top: 2px dashed var(--ink); }
+.keep > .button { width: 100%; margin-top: .8rem; }
+.pickup { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .6rem; margin-top: .6rem; }
+.pickup input { min-width: 0; padding-left: .5rem; padding-right: .5rem; }
+.keep .note { color: var(--ink); }
+.keep-name { margin-top: .9rem; }
+.keep-name label { display: block; margin-bottom: .25rem; font-weight: 700; }
+
+/* ---- White sheet: the list of orders ---- */
+body.has-list { background: var(--paper); }
+.list { background: var(--paper); }
+.list .inner { padding-top: 1.5rem; padding-bottom: 1.8rem; }
+.list .notice { margin-top: .8rem; }
+.list-count { font-weight: 600; }
+.sums { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .7rem 0 0; }
+.sums div { padding: .6rem .8rem; border-radius: var(--radius); background: var(--yellow-soft); }
+.sums dt { font-size: .9rem; font-weight: 600; }
+.sums dd { margin: 0; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.order-problem { margin-top: .45rem; color: var(--alert); font-size: .95rem; font-weight: 600; }
+.orders { margin-top: 1rem; border-top: 2px solid var(--ink); }
+.order { padding: .8rem 0 .3rem; border-bottom: 1.5px solid var(--line); }
+.order-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
+.order-buyer { font-size: 1.05rem; overflow-wrap: anywhere; }
+.order-total { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.is-open .order-total { color: var(--alert); }
+.order-items { overflow-wrap: anywhere; }
+.order-pickup { color: var(--soft); }
+.payment { margin-top: .6rem; }
+.payment .choice { padding: .4rem .75rem; }
+.deposit { margin-top: .6rem; }
+.deposit .price { flex: none; width: 6.9rem; font-variant-numeric: tabular-nums; }
+.order-rest { font-weight: 600; font-variant-numeric: tabular-nums; }
+.order-actions { display: flex; gap: .9rem; }
+.order.is-cancelled .order-buyer, .order.is-cancelled .order-items { color: var(--soft); text-decoration: line-through; }
+.order.is-cancelled .order-total { color: var(--soft); }
+.tag { padding: 0 .45rem; border-radius: 99px; background: var(--yellow); font-size: .85rem; font-weight: 700; }
+.prepare { margin-top: 1.5rem; }
+.prepare li { padding: .4rem 0; border-bottom: 1.5px solid var(--line); overflow-wrap: anywhere; }
+.list .two { margin-top: 1.2rem; }
+#clear-list { width: 100%; margin-top: 1rem; }
+
+.toast {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom));
+  background: var(--ink);
+  color: #fff;
+}
+.toast p { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.toast .remove { color: #fff; font-weight: 700; }
+
 /* ---- Remembered prices ---- */
 .memory { background: var(--paper); }
 .memory .inner { padding-top: 1.2rem; padding-bottom: 1.6rem; }
@@ -185,9 +245,9 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 /* ---- Wide screens: chat and items left, receipt right ---- */
 @media (min-width: 60rem) {
   h1 { font-size: 1.9rem; }
-  .has-order main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); grid-template-rows: auto auto 1fr; min-height: 100vh; }
+  .has-order main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); grid-template-rows: auto auto auto 1fr; min-height: 100vh; }
   .has-order .inner { max-width: 38rem; padding-left: 2rem; padding-right: 2rem; }
-  .has-order .receipt { grid-column: 2; grid-row: 1 / 4; }
+  .has-order .receipt { grid-column: 2; grid-row: 1 / 5; }
   .has-order .receipt::before { display: none; }
   .has-order .receipt .inner { position: sticky; top: 0; }
   .total-bar { display: none; }

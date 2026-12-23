@@ -28,20 +28,24 @@
   <main>
     <section class="paste">
       <div class="inner">
-        <p class="brand">Chat jadi Nota</p>
+        <div class="top">
+          <p class="brand">Chat jadi Nota</p>
+          <a href="#list" id="to-list" hidden>Daftar pesanan</a>
+        </div>
         <h1><label for="chat">Tempel chat pesanan, langsung jadi nota yang bisa dikirim ke pembeli.</label></h1>
         <textarea id="chat" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel chat pembeli di sini"></textarea>
         <div class="paste-actions">
           <button type="button" id="try-example" class="button">Coba contoh</button>
           <button type="button" id="clear-all" class="button" hidden>Kosongkan</button>
         </div>
-        <p class="privacy">Chat dan harganya tetap di HP kamu, tidak dikirim ke mana pun. Chat terakhir tersimpan di HP ini sampai kamu ketuk Kosongkan.</p>
+        <p class="privacy">Chat, harga, dan daftar pesananmu tetap di HP kamu, tidak dikirim ke mana pun. Chat terakhir tersimpan di HP ini sampai kamu ketuk Kosongkan. Nama dan pesanan yang kamu masukkan ke daftar tersimpan sampai kamu hapus.</p>
         <noscript><p class="privacy">Halaman ini belum bisa jalan di sini. Coba buka lewat aplikasi internet yang lain, ya.</p></noscript>
       </div>
     </section>
 
     <section class="edit" id="edit" aria-labelledby="edit-title" hidden>
       <div class="inner">
+        <p id="editing" class="editing" role="status" hidden></p>
         <div id="senders" class="notice" hidden>
           <p id="senders-title">Chat ini dari beberapa orang. Pesanan siapa yang dihitung?</p>
           <div id="sender-choices" class="choices" role="group" aria-labelledby="senders-title"></div>
@@ -86,6 +90,60 @@
           <p id="message" class="message" role="status"></p>
           <img id="saved" class="saved" alt="Gambar nota yang bisa disimpan" hidden>
         </div>
+        <div id="keep" class="keep">
+          <h3>Catat pesanan ini</h3>
+          <div class="pickup">
+            <div class="field">
+              <label for="pickup-date">Diambil tanggal</label>
+              <input id="pickup-date" type="date">
+            </div>
+            <div class="field">
+              <label for="pickup-time">Jam</label>
+              <input id="pickup-time" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="jam 9">
+            </div>
+          </div>
+          <p id="pickup-note" class="note" hidden></p>
+          <div id="keep-name" class="keep-name" hidden>
+            <label for="keep-buyer">Ini pesanan siapa?</label>
+            <input id="keep-buyer" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nama pembeli">
+            <div class="two">
+              <button type="button" id="keep-without-name" class="button">Tanpa nama</button>
+              <button type="button" id="keep-with-name" class="button main">Masukkan</button>
+            </div>
+          </div>
+          <div id="keep-question" class="question" hidden></div>
+          <button type="button" id="add-to-list" class="button">Masukkan ke daftar</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="list" id="list" aria-labelledby="list-title" hidden>
+      <div class="inner">
+        <h2 id="list-title">Daftar pesanan</h2>
+        <div id="list-damage" class="notice" hidden>
+          <p id="list-damage-text"></p>
+          <button type="button" id="list-damage-seen" class="choice">Oke, sudah tahu</button>
+        </div>
+        <div id="list-body">
+          <p id="list-count" class="list-count"></p>
+          <dl class="sums">
+            <div><dt>Sudah masuk</dt><dd id="list-in"></dd></div>
+            <div><dt>Belum masuk</dt><dd id="list-to-come"></dd></div>
+          </dl>
+          <p id="list-open" class="order-problem" hidden></p>
+          <ul id="list-rows" class="orders"></ul>
+          <div id="prepare" class="prepare">
+            <h3>Yang harus disiapkan</h3>
+            <ul id="prepare-list"></ul>
+          </div>
+          <div class="two">
+            <button type="button" id="copy-list" class="button">Salin daftar</button>
+            <button type="button" id="send-list" class="button main">Kirim daftar</button>
+          </div>
+          <p class="note">Daftar ini hanya ada di HP ini. Salin sesekali buat jaga-jaga.</p>
+          <button type="button" id="clear-list" class="button">Hapus semua pesanan</button>
+          <div id="clear-question" class="question" hidden></div>
+        </div>
       </div>
     </section>
 
@@ -100,6 +158,12 @@
       </div>
     </section>
   </main>
+
+  <div id="toast" class="toast" hidden>
+    <p id="toast-text" role="status"></p>
+    <button type="button" id="toast-undo" class="remove" hidden>Kembalikan</button>
+    <button type="button" id="toast-close" class="remove">Tutup</button>
+  </div>
 
   <div id="total-bar" class="total-bar" hidden>
     <p><span id="bar-label">Total</span> <strong id="bar-total"></strong></p>

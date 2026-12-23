@@ -1,8 +1,13 @@
 // Connects the page to the order. All reading and counting happens in the other modules.
-import { button, byId, element, openStorage, setValue } from "./dom.js";
+import { button, byId, copyText, element, openStorage, setValue } from "./dom.js";
 import { createFeeView } from "./fee-view.js";
 import { formatNumber } from "./format.js";
+import { createKeepView } from "./keep-view.js";
+import { createListStore } from "./list-store.js";
+import { NO_NAME } from "./list-text.js";
+import { NOT_KEPT, createListView } from "./list-view.js";
 import { createMemoryView } from "./memory-view.js";
+import { addEntry, findSame, openEntry, updateEntry } from "./order-list.js";
 import { addRow, createOrder, describeProblems, readChat, summarize } from "./order-state.js";
 import { createPriceMemory } from "./price-memory.js";
 import { buildReceipt, receiptFileName, receiptText } from "./receipt.js";
@@ -18,12 +23,15 @@ const storage = openStorage();
 const memory = createPriceMemory(storage);
 const memoryView = createMemoryView(memory);
 const savedOrder = createSavedOrder(storage, EXAMPLE);
+const listView = createListView(createListStore(storage), { onopen: openFromList, isBoxInUse });
+const keepView = createKeepView({ onpickup: changePickup, onkeep: keepOrder });
 const rowViews = new Map();
 const chat = byId("chat");
 const shop = byId("shop");
 const buyer = byId("buyer");
 const canvas = byId("picture");
 let order = createOrder();
+let opened = ""; // the order from the list as it was opened, to see whether it was changed
 let savedUrl = null;
 let areButtonsReached = false;
 
@@ -60,6 +68,7 @@ function render() {
   setValue(buyer, order.buyer);
   renderReceipt(summary);
   renderBar();
+  renderKeep();
   memoryView.update();
 }
 
@@ -200,37 +209,105 @@ function saveFile(file, text) {
 async function copy() {
   rememberPrices();
   const text = receiptText(currentReceipt());
-  try {
-    await navigator.clipboard.writeText(text);
-    say("Teks disalin. Tinggal tempel di WhatsApp.");
-  } catch {
-    say(copyOldWay(text) ? "Teks disalin. Tinggal tempel di WhatsApp." : "Teksnya belum bisa disalin di sini. Pakai gambarnya saja, ya.");
-  }
-}
-
-function copyOldWay(text) {
-  const area = element("textarea", { value: text, className: "offscreen", readOnly: true });
-  document.body.append(area);
-  area.select();
-  const isCopied = document.execCommand("copy");
-  area.remove();
-  return isCopied;
+  say(await copyText(text) ? "Teks disalin. Tinggal tempel di WhatsApp." : "Teksnya belum bisa disalin di sini. Pakai gambarnya saja, ya.");
 }
 
 const failed = () => say("Gambarnya belum bisa dibuat di sini. Coba Salin teks, ya.");
 
+// ---- The list of orders ------------------------------------------------------
+
+function changePickup(pickup) {
+  if (order.pickup?.source) order.ignored.add(`pickup|${order.pickup.source}`);
+  order.pickup = pickup;
+  savedOrder.save(order);
+  renderKeep();
+}
+
+const findEdited = () => listView.entries().find(({ id }) => id === order.listId);
+
+function renderKeep() {
+  const edited = findEdited();
+  keepView.update(order, { isEditing: Boolean(edited), hasItems: order.rows.length > 0 || order.unread.length > 0 });
+  byId("editing").hidden = !edited;
+  byId("editing").textContent = edited ? `Kamu sedang mengubah pesanan ${edited.order.buyer.trim() || NO_NAME} dari daftar.` : "";
+}
+
+/** Put the order in the list, after asking what only the seller knows. */
+function keepOrder({ buyer: name = order.buyer, isNameless = false, isExample = false, isNew = false }) {
+  const answers = { buyer: name, isNameless, isExample, isNew };
+  if (!name.trim() && !isNameless) return keepView.askName();
+  if (savedOrder.isExample() && !isExample) {
+    return keepView.ask({
+      text: "Ini pesanan contoh. Tetap masukkan ke daftar?",
+      options: [{ label: "Ya, buat coba", value: true }, { label: "Tidak jadi", value: false }],
+      onpick: (isSure) => (isSure ? keepOrder({ ...answers, isExample: true }) : keepView.closeQuestions()),
+    });
+  }
+  const same = findSame(listView.entries(), order);
+  if (same && !isNew) {
+    return keepView.ask({
+      text: `Chat ini sudah ada di daftar, atas nama ${same.order.buyer.trim() || NO_NAME}${same.isCancelled ? " (batal)" : ""}.`,
+      options: [{ label: "Ganti yang di daftar", value: "replace" }, { label: "Ini pesanan lain", value: "new" }, { label: "Tidak jadi", value: "" }],
+      onpick(choice) {
+        if (choice === "") return keepView.closeQuestions();
+        if (choice === "replace") order.listId = same.id;
+        return keepOrder({ ...answers, isNew: true });
+      },
+    });
+  }
+  const kept = { ...order, buyer: name.trim() };
+  const edited = findEdited();
+  const label = kept.buyer || NO_NAME;
+  const isKept = listView.apply(
+    (entries) => (entries.some(({ id }) => id === edited?.id) ? updateEntry(entries, edited.id, kept)
+      : addEntry(entries, kept, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, addedAt: Date.now(), isExample })),
+    edited ? `Pesanan ${label} sudah diubah.` : `Pesanan ${label} masuk daftar. Kotaknya siap untuk chat berikutnya.`,
+  );
+  if (!isKept) {
+    keepView.closeQuestions();
+    return listView.tell(`${NOT_KEPT} Pesanan ${label} belum masuk daftar, chatnya masih ada di kotak.`);
+  }
+  if (!isExample) rememberPrices();
+  emptyBox();
+  return window.scrollTo(0, 0);
+}
+
+/** Whether there is an order in the box that would be lost. */
+function isBoxInUse() {
+  if (order.rows.length === 0 && order.unread.length === 0) return false;
+  return !savedOrder.isExample() && snapshot(order) !== opened;
+}
+
+const snapshot = ({ text, rows, buyer: name, shipping, discount, deposit, pickup }) => JSON.stringify([text, rows, name, shipping, discount, deposit, pickup]);
+
+function openFromList(entry) {
+  chat.value = entry.order.text;
+  order = openEntry(entry);
+  opened = snapshot(order);
+  listView.tell("");
+  render();
+  byId("edit").scrollIntoView();
+}
+
+function emptyBox() {
+  chat.value = "";
+  order = createOrder();
+  buyer.value = "";
+  render();
+}
+
 // ---- Start -----------------------------------------------------------------
 
-chat.addEventListener("input", () => readText());
+chat.addEventListener("input", () => {
+  listView.tell(""); // it would cover the total
+  readText();
+});
 byId("try-example").addEventListener("click", () => {
   chat.value = EXAMPLE;
   readText();
 });
 byId("clear-all").addEventListener("click", () => {
-  chat.value = "";
-  order = createOrder();
-  buyer.value = "";
-  render();
+  emptyBox();
   chat.focus();
 });
 byId("add-row").addEventListener("click", () => {
@@ -260,6 +337,7 @@ new IntersectionObserver(([entry]) => {
 }, { rootMargin: "1000000px 0px 0px" }).observe(byId("actions"));
 
 shop.value = storage?.getItem(SHOP_KEY) ?? "";
+listView.update();
 start();
 
 // Go on where the seller was. Some browsers bring back the text themselves after going back to the page.
