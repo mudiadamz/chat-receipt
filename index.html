@@ -99,13 +99,14 @@
           <div class="pickup">
             <div class="field">
               <label for="pickup-date">Diambil tanggal</label>
-              <input id="pickup-date" type="date">
+              <input id="pickup-date" type="date" aria-describedby="pickup-hint">
             </div>
             <div class="field">
               <label for="pickup-time">Jam</label>
               <input id="pickup-time" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="jam 9">
             </div>
           </div>
+          <p id="pickup-hint" class="claim" hidden></p>
           <p id="pickup-note" class="note" hidden></p>
           <div id="keep-name" class="keep-name" hidden>
             <label for="keep-buyer">Ini pesanan siapa?</label>

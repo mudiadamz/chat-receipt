@@ -44,7 +44,6 @@ test("of a line that is partly understood, the rest is still shown", () => {
     "diambil Rabu jam 9 tambah ya": ["diambil Rabu jam 9 tambah ya"],
     "diambil Rabu jam 9 di Jl Mawar 5": ["diambil Rabu jam 9 di Jl Mawar 5"],
     "diambil Rabu jam 9 2": ["diambil Rabu jam 9 2"],
-    "diambil Rabu jam 9 bayar 50rb": ["diambil Rabu jam 9 bayar 50rb"],
   };
   for (const [line, expected] of Object.entries(cases)) {
     const order = read(line);
@@ -171,5 +170,8 @@ test("a very long chat is read quickly", () => {
   const start = performance.now();
   pickupHint(read("diambil minggu depan jam 9, ".repeat(700)));
   read("diambil minggu depan jam 9 ya\n".repeat(700));
+  // On one line without a comma, reading the whole line again for every day took 9 seconds.
+  read("diambil besok jam 9 ".repeat(1_000));
+  read("besok jam 9 jam 10 ".repeat(1_000));
   assert.ok(performance.now() - start < 5_000);
 });

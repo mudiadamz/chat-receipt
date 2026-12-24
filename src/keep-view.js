@@ -1,5 +1,6 @@
 // Under the receipt: when it is picked up, and the button that puts the order in the list.
 import { byId, setValue, showQuestion } from "./dom.js";
+import { pickupHint } from "./pickup-hint.js";
 import { formatPickup } from "./pickup.js";
 
 /** @param {{onpickup: (pickup: object|null) => void, onkeep: (choice: object) => void}} handlers */
@@ -29,6 +30,9 @@ export function createKeepView({ onpickup, onkeep }) {
     const { source = null, date: day = "" } = order.pickup ?? {};
     byId("pickup-note").hidden = !day;
     byId("pickup-note").textContent = `${source ? `Dari chat: “${source}”, jadi ` : "Diambil "}${formatPickup(order.pickup, new Date())}.`;
+    const hint = pickupHint(order);
+    byId("pickup-hint").hidden = !hint;
+    byId("pickup-hint").textContent = hint && `${hint} Tanya pembelinya, atau isi sendiri.`;
     byId("add-to-list").textContent = isEditing ? "Simpan perubahan" : "Masukkan ke daftar";
     byId("add-to-list").disabled = !hasItems;
     closeQuestions();

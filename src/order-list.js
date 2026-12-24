@@ -2,7 +2,7 @@
 import { formatNumber, formatQuantity } from "./format.js";
 import { confirmDeposit, createFee, createOrder, describeClaim, describeProblems, isBlank, isDepositIn, summarize } from "./order-state.js";
 import { PLAIN_UNITS, SAME_UNIT } from "./order-words.js";
-import { coversLine } from "./pickup.js";
+import { pickupHint, withoutPickupLines } from "./pickup-hint.js";
 
 export const PAYMENTS = ["none", "deposit", "paid"];
 
@@ -74,15 +74,15 @@ export function describeEntry({ id, order, payment, paidAmount, isCancelled, isE
   const problem = describeOpen(order) || describeDifference(payment, total - moneyIn);
   const claim = describeClaim(order, payment);
   return {
-    id, isCancelled, isExample, buyer: order.buyer.trim(), items: rows.map(describeRow).join(", "), pickup: order.pickup,
+    id, isCancelled, isExample, buyer: order.buyer.trim(), items: rows.map(describeRow).join(", "), pickup: order.pickup, pickupHint: pickupHint(order),
     total, isComplete, problem, payment, deposit, moneyIn, toCome: Math.max(0, total - moneyIn),
     claim, paymentNote: payment === "none" && deposit !== null && !claim ? `DP ${formatNumber(deposit)} belum ditandai masuk` : "",
   };
 }
 
-// The same sentence as on the receipt, without the unread line that only says when it is picked up.
+// The same sentence as on the receipt. Orders kept by v0.2.1 still have the pickup among the unread lines.
 function describeOpen(order) {
-  return describeProblems({ ...order, unread: order.unread.filter(({ text }) => !coversLine(order.pickup, text)) });
+  return describeProblems({ ...order, unread: withoutPickupLines(order, order.unread) });
 }
 
 function describeDifference(payment, difference) {

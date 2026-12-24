@@ -83,6 +83,7 @@ export function createListView(store, { onopen, isBoxInUse }) {
     }
     const pickup = formatPickup(facts.pickup, new Date());
     if (pickup) row.append(element("p", { className: "order-pickup", textContent: `Diambil: ${pickup}` }));
+    if (facts.pickupHint) row.append(element("p", { className: "note", textContent: facts.pickupHint }));
     if (facts.problem) row.append(element("p", { className: "order-problem", textContent: facts.problem }));
     row.append(createPayment(facts, name));
     if (facts.payment === "deposit") row.append(createDeposit(entry, facts, name));

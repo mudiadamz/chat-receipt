@@ -132,7 +132,7 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 .is-missing .price, .is-missing > input, .is-wrong { border: 2px solid var(--alert); background: var(--alert-soft); }
 .question { margin-top: .6rem; }
 .question p { margin-bottom: .45rem; color: var(--alert); font-weight: 600; }
-.note { margin-top: .45rem; font-size: .95rem; color: var(--soft); }
+.note { margin-top: .45rem; font-size: .95rem; color: var(--soft); overflow-wrap: anywhere; }
 #add-row { width: 100%; margin-top: 1rem; }
 
 .fees { margin-top: 1.5rem; }
@@ -149,7 +149,7 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 #actions { max-width: 25rem; margin: 1rem auto 0; }
 .problem { margin-bottom: .7rem; padding: .7rem .9rem; border-radius: var(--radius); background: #fff; color: var(--alert); font-weight: 700; }
 .problem.is-ready { padding: 0; background: none; color: var(--ink); }
-/* What the buyer says about payment: something to check, not something that went wrong. */
+/* What the buyer says about payment or an unclear pickup day: something to check, not something that went wrong. */
 .claim { margin-top: .6rem; padding: .6rem .8rem; border-radius: var(--radius); background: var(--yellow-soft); font-weight: 600; overflow-wrap: anywhere; }
 #claim { margin: 0 0 .9rem; }
 #claim-confirm { margin-top: .5rem; }

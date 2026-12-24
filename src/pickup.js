@@ -30,6 +30,8 @@ const PHRASE = new RegExp(
 const ONE_DAY = new RegExp(`${START}(${DAY})${END}`, "giu");
 const ONE_CLOCK = new RegExp(`${START}(${CLOCK})${END}`, "giu");
 const ONE_TIME = new RegExp(`${START}(${TIME})${END}`, "iu");
+const EVERY_TIME = new RegExp(`${START}(${TIME})${END}`, "giu");
+const CLAUSE_END = /[,.;!]+(?= |$)/g;
 const DOUBT = /\?|(?:^|[^\p{L}])(?:kalau|kalo|klo|atau|jangan|jgn|gak|ga|gk|nggak|ngga|enggak|tidak|tdk|belum|blm|mungkin|kayaknya|bisa|boleh|batal|gajadi|kapan)(?!\p{L})/iu;
 const MONEY = /(?:^|[^\p{L}])(?:transfer|ditransfer|tf|trf|bayar|dibayar|bayarnya|uang|uangnya|dp|lunas|pelunasan|bukti|rekening|rek|sisanya)(?!\p{L})/iu;
 const FRACTION = /^(?:1\/[2348]|3\/4)$/;
@@ -39,30 +41,83 @@ const FRACTION = /^(?:1\/[2348]|3\/4)$/;
  * @param {{sender?: string, now: Date}} options `now`: the day the chat was pasted, for messages without a date
  * @returns {{date: string, time: string, source: string}|null} `date` as 2026-12-24, `source` the words it was read from
  */
-export function readPickup(text, { sender, now }) {
+export const readPickup = (text, options) => studyPickup(text, options).pickup;
+
+/**
+ * The pickup, and the lines it is about.
+ * @returns {{pickup: object|null, understood: string[], quotes: string[]}} `understood`: the lines that say this pickup and
+ *   nothing against it. `quotes`: what the chat says about the pickup, in its own words, to show when it is not clear
+ */
+export function studyPickup(text, { sender, now }) {
   const found = [];
   const clocks = new Set();
+  const lines = [];
   for (const line of readLines(String(text ?? ""), [])) {
     if (sender && line.sender && line.sender !== sender) continue;
     const words = line.text.replace(/\s+/g, " ").trim();
     const base = line.stamp === null ? now : readStamp(line.stamp, now);
-    for (const [, , clock] of words.matchAll(ONE_CLOCK)) clocks.add(clock.toLowerCase());
-    for (const match of words.matchAll(PHRASE)) {
-      const [, before, phrase, marker] = match;
-      const start = match.index + before.length;
-      if (isAmount(phrase, words.slice(start + phrase.length))) continue;
+    const inLine = [];
+    const clocksInLine = [...words.matchAll(ONE_CLOCK)].map((match) => ({ start: match.index + match[1].length, phrase: match[2] }));
+    for (const { phrase } of clocksInLine) clocks.add(phrase.toLowerCase());
+    for (const { start, phrase, marker } of findPhrases(words)) {
       const date = resolve(phrase, base, now);
       const time = ONE_TIME.exec(phrase.replace(ONE_DAY, (whole, edge) => `${edge} `))?.[2] ?? "";
-      const isAbout = isAboutPickup({ words, start, phrase, marker, time });
-      found.push({ date, time, source: phrase, isClear: isAbout && date !== null && !DOUBT.test(words) });
+      const { isAbout, isAlone, isMoney } = judge({ words, start, phrase, marker, time });
+      inLine.push({ date, time, source: phrase, start, phrase, isAbout, isAlone, isMoney, isClear: isAbout && date !== null && !DOUBT.test(words) });
     }
+    found.push(...inLine);
+    lines.push({ words, inLine, clocksInLine });
   }
+  return {
+    pickup: settle(found, clocks),
+    understood: lines.filter(({ inLine }) => inLine.some(({ isClear }) => isClear)).map(({ words }) => words),
+    quotes: found.some(({ isAbout }) => isAbout) ? [...new Set(lines.map((line) => quoteLine(line, clocks.size > 1)).filter(Boolean))] : [],
+  };
+}
+
+function settle(found, clocks) {
   const [pickup] = found.filter(({ isClear }) => isClear);
   // Another day anywhere in the chat, or another time: maybe it was changed, so nobody knows.
   if (!pickup || clocks.size > 1 || found.some(({ date }) => date !== pickup.date)) return null;
   const time = found.find((other) => other.isClear && other.time)?.time ?? "";
   if (clocks.size === 1 && !time.toLowerCase().includes([...clocks][0])) return null;
   return { date: pickup.date, time, source: pickup.source };
+}
+
+function findPhrases(words) {
+  return [...words.matchAll(PHRASE)]
+    .map((match) => ({ start: match.index + match[1].length, phrase: match[2], marker: match[3] }))
+    .filter(({ start, phrase }) => !isAmount(phrase, words.slice(start + phrase.length)));
+}
+
+const MOST_LETTERS = 120; // of one quote
+
+// The part of a line that is about the pickup, up to a comma or the end of a sentence: "diambil minggu depan ya kak".
+function quoteLine({ words, inLine, clocksInLine }, hasOtherTime) {
+  const isLineAbout = inLine.some(({ isAbout }) => isAbout);
+  const parts = inLine.filter(({ isAbout, isAlone, isMoney }) => isAbout || isAlone || (isLineAbout && !isMoney));
+  // "eh jam 10 aja", after "diambil besok jam 9"
+  if (hasOtherTime) parts.push(...clocksInLine.filter(({ start, phrase }) => judge({ words, start, phrase, time: phrase }).isAlone));
+  if (parts.length === 0) return "";
+  const first = Math.min(...parts.map(({ start }) => start));
+  const last = Math.max(...parts.map(({ start, phrase }) => start + phrase.length));
+  const from = Math.max(0, ...[...words.slice(0, first).matchAll(CLAUSE_END)].map((match) => match.index + match[0].length));
+  const next = words.slice(last).search(CLAUSE_END);
+  let quote = words.slice(from, next < 0 ? words.length : last + next).trim();
+  // The doubt can be in another part of the line: "kalau tidak hujan, diambil besok".
+  if (DOUBT.test(words) && !DOUBT.test(quote) && words.length <= MOST_LETTERS) quote = words;
+  return quote.length > MOST_LETTERS ? `${quote.slice(0, MOST_LETTERS).trim()}…` : quote;
+}
+
+/** What is left of a text without the days and times of a pickup. */
+export function withoutPickup(text) {
+  let rest = "";
+  let end = 0;
+  for (const { start, phrase } of findPhrases(text)) {
+    rest += `${text.slice(end, start)} `;
+    end = start + phrase.length;
+  }
+  return (rest + text.slice(end)).replace(EVERY_TIME, (whole, edge) => `${edge} `);
 }
 
 // "1/2 kg ayam" and "sabtu 1/2 kg": a quantity, not the first of February.
@@ -73,14 +128,18 @@ function isAmount(phrase, after) {
   return COUNT_UNITS.has(next) || SIZE_UNITS.has(next) || (FRACTION.test(last) && next !== undefined && !/tgl|tanggal/i.test(phrase));
 }
 
-function isAboutPickup({ words, start, phrase, marker, time }) {
+const MOST_AROUND = 200; // letters
+
+// `isAbout`: the words are about a pickup. `isAlone`: without "diambil", but they say nothing else, like "eh lusa aja ya".
+function judge({ words, start, phrase, marker, time }) {
   const before = words.slice(0, start).split(/[,.;!]/).at(-1);
   const after = words.slice(start + phrase.length).split(/[,.;!]/)[0];
-  if (MONEY.test(before) || MONEY.test(after)) return false;
-  if (marker) return true;
+  if (MONEY.test(before) || MONEY.test(after)) return { isMoney: true, isAlone: false, isAbout: false };
+  if (marker) return { isMoney: false, isAlone: false, isAbout: true };
   // Without "diambil" the words must say nothing else, and more than only "besok" or "Sabtu".
-  const isAlone = tokenize(normalize(`${before} ${after}`)).every(isFiller);
-  return isAlone && (/\d/.test(phrase) || time !== "");
+  // Nobody writes this many polite words, and a long line must not be read again for each of its days.
+  const isAlone = before.length + after.length <= MOST_AROUND && tokenize(normalize(`${before} ${after}`)).every(isFiller);
+  return { isMoney: false, isAlone, isAbout: isAlone && (/\d/.test(phrase) || time !== "") };
 }
 
 // All days named in the phrase must be the same day: "besok, Kamis 24/12".
@@ -178,13 +237,6 @@ export function formatPickup(pickup, now = null) {
   const year = now?.getFullYear() === date.getFullYear() ? "" : ` ${date.getFullYear()}`;
   const day = `${DAY_NAMES[date.getDay()]} ${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}${year}`;
   return [near, day, pickup.time].filter(Boolean).join(", ");
-}
-
-/** Whether an unread line says only when it is picked up, and that is already known. */
-export function coversLine(pickup, text) {
-  const words = text.replace(/\s+/g, " ");
-  if (!pickup?.source || !words.includes(pickup.source)) return false;
-  return tokenize(normalize(words.replace(pickup.source, " "))).every(isFiller);
 }
 
 export function isPickup(value) {

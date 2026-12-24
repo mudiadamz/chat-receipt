@@ -8,7 +8,8 @@ import { NO_NAME } from "./list-text.js";
 import { NOT_KEPT, createListView } from "./list-view.js";
 import { createMemoryView } from "./memory-view.js";
 import { addEntry, findSame, openEntry, updateEntry } from "./order-list.js";
-import { addRow, confirmDeposit, createOrder, describeProblems, readChat, summarize } from "./order-state.js";
+import { addRow, confirmDeposit, createOrder, describeProblems, readChat, setPickup, summarize } from "./order-state.js";
+import { hasPickupLine } from "./pickup-hint.js";
 import { createPriceMemory } from "./price-memory.js";
 import { buildReceipt, claimHint, receiptFileName, receiptText } from "./receipt.js";
 import { drawReceipt, receiptFile } from "./receipt-image.js";
@@ -46,6 +47,9 @@ function readText(options) {
   render();
 }
 
+// A chat that only says when it is picked up has no rows and nothing unread, but was understood.
+const hasContent = () => order.rows.length > 0 || order.unread.length > 0 || hasPickupLine(order);
+
 function changeFee(kind, fee) {
   const source = order[kind]?.source;
   if (source && fee?.source !== source) order.ignored.add(`${kind}|${source}`);
@@ -57,7 +61,7 @@ function render() {
   const summary = summarize(order);
   savedOrder.save(order);
   const hasText = chat.value.trim() !== "";
-  const hasOrder = order.rows.length > 0 || order.unread.length > 0;
+  const hasOrder = hasContent();
   byId("try-example").hidden = hasText;
   byId("clear-all").hidden = !hasText && !hasOrder;
   byId("edit").hidden = byId("receipt").hidden = !hasOrder;
@@ -226,8 +230,7 @@ const failed = () => say("Gambarnya belum bisa dibuat di sini. Coba Salin teks, 
 // ---- The list of orders ------------------------------------------------------
 
 function changePickup(pickup) {
-  if (order.pickup?.source) order.ignored.add(`pickup|${order.pickup.source}`);
-  order.pickup = pickup;
+  setPickup(order, pickup);
   savedOrder.save(order);
   renderKeep();
 }
@@ -283,7 +286,7 @@ function keepOrder({ buyer: name = order.buyer, isNameless = false, isExample = 
 
 /** Whether there is an order in the box that would be lost. */
 function isBoxInUse() {
-  if (order.rows.length === 0 && order.unread.length === 0) return false;
+  if (!hasContent()) return false;
   return !savedOrder.isExample() && snapshot(order) !== opened;
 }
 

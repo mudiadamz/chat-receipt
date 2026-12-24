@@ -2,6 +2,7 @@
 import { formatNumber } from "./format.js";
 import { parseOrder } from "./parse-order.js";
 import { coversClaim, mentionsDeposit, readClaims } from "./payment-claim.js";
+import { pickupKeys, withoutPickupLines } from "./pickup-hint.js";
 import { fromIso, readPickup, toIso } from "./pickup.js";
 
 const FEES = ["shipping", "discount", "deposit"];
@@ -60,6 +61,7 @@ export function readChat(previous, text, { sender = previous.sender, memory, now
   for (const kind of FEES) order[kind] = mergeFee(base, parsed, kind);
   order.pastedOn = text.trim() ? base.pastedOn ?? toIso(now) : null;
   order.pickup = mergePickup(base, order, now);
+  order.unread = withoutPickupLines(order, order.unread);
   return order;
 }
 
@@ -70,6 +72,12 @@ function mergePickup(base, { text, sender, pastedOn }, now) {
   const [first, second = first] = days.map((day) => readPickup(text, { sender, now: day }));
   if (!first || base.ignored.has(`pickup|${first.source}`)) return null;
   return first.date === second?.date ? first : base.pickup?.source === first.source ? base.pickup : null;
+}
+
+/** The pickup as the seller filled it in, or null. What the chat says about it is settled then. */
+export function setPickup(order, pickup) {
+  for (const key of pickup?.date || order.pickup?.source ? pickupKeys(order) : []) order.ignored.add(key);
+  order.pickup = pickup;
 }
 
 /** Add a row by hand. It stays when the text changes, until another order is pasted. */

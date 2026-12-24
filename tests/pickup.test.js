@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createOrder, readChat } from "../src/order-state.js";
-import { coversLine, formatPickup, readPickup } from "../src/pickup.js";
+import { formatPickup, readPickup } from "../src/pickup.js";
 
 const WEDNESDAY = new Date(2026, 11, 23, 15, 0);
 const at = (text, options = {}) => {
@@ -79,13 +79,4 @@ test("the day is written so that it is still right later", () => {
   assert.equal(formatPickup({ date: "2027-01-05", time: "", source: null }, WEDNESDAY), "Selasa 5 Jan 2027");
   assert.equal(formatPickup({ date: "", time: "jam 9", source: null }, WEDNESDAY), "jam 9, tanggalnya belum diisi");
   assert.equal(formatPickup(null, WEDNESDAY), "");
-});
-
-test("an unread line that says only the pickup time is not an open question", () => {
-  const pickup = readPickup("diambil besok jam 9 ya kak", { now: WEDNESDAY });
-  assert.equal(coversLine(pickup, "diambil besok jam 9 ya kak"), true);
-  assert.equal(coversLine(pickup, "diambil besok jam 9 di Jl Mawar 5"), false);
-  assert.equal(coversLine(pickup, "diambil besok jam 9 sama risol mayo"), false);
-  assert.equal(coversLine({ date: "2026-12-24", time: "jam 9", source: null }, "diambil besok jam 9"), false);
-  assert.equal(coversLine(null, "diambil besok jam 9"), false);
 });
