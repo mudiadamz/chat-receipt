@@ -82,12 +82,12 @@ test("a missing price makes the total incomplete and says so", () => {
 });
 
 test("an unread line is named next to the buttons until it is dealt with", () => {
-  const order = read("2 risol 5rb\nkirim jam 10");
+  const order = read("2 risol 5rb\nbuka jam 10");
   assert.equal(describeProblems(order), "Cek dulu: 1 tulisan belum kebaca.");
-  assert.equal(describeProblems(read("3 risol\nkirim jam 10")),
+  assert.equal(describeProblems(read("3 risol\nbuka jam 10")),
     "Belum lengkap: risol belum ada harganya, dan 1 tulisan belum kebaca.");
   order.ignored.add(order.unread[0].key);
-  const again = readChat(order, "2 risol 5rb\nkirim jam 10");
+  const again = readChat(order, "2 risol 5rb\nbuka jam 10");
   assert.deepEqual([again.unread, describeProblems(again)], [[], ""]);
 });
 

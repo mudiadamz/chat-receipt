@@ -21,7 +21,7 @@ const items = (store) => store.read().entries.map((entry) => describeEntry(entry
 
 test("the list is still there when the page opens again", () => {
   const storage = fakeStorage();
-  assert.equal(createListStore(storage).change(add("beras 5kg 70rb\nkirim jam 10\nongkir 5rb", "1")), true);
+  assert.equal(createListStore(storage).change(add("beras 5kg 70rb\nbuka jam 10\nongkir 5rb", "1")), true);
   const [entry] = createListStore(storage).read().entries;
   assert.match(describeEntry(entry).problem, /Belum lengkap/);
   assert.equal(entry.order.unread.length, 1);

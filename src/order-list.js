@@ -16,7 +16,8 @@ function packOrder(order) {
 export function openEntry({ id, order, payment }) {
   const { ignored, ...rest } = structuredClone(order);
   if (rest.deposit) rest.deposit.isIn = payment !== "none";
-  return { ...createOrder(), ...rest, ignored: new Set(ignored), listId: id };
+  const opened = { ...createOrder(), ...rest, ignored: new Set(ignored), listId: id };
+  return { ...opened, unread: withoutPickupLines(opened, opened.unread) }; // v0.2.1 kept the pickup among them
 }
 
 /**

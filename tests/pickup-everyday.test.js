@@ -1,7 +1,8 @@
 // What buyers write every day: a date with the name of the month, a request behind the pickup, a time without a day.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addEntry, describeEntry, openEntry } from "../src/order-list.js";
+import { createListStore } from "../src/list-store.js";
+import { addEntry, describeEntry, itemsToPrepare, openEntry } from "../src/order-list.js";
 import { createOrder, describeProblems, readChat, setPickup, summarize } from "../src/order-state.js";
 import { parseOrder } from "../src/parse-order.js";
 import { pickupHint } from "../src/pickup-hint.js";
@@ -47,7 +48,7 @@ test("goods on the same line as the date are read as before", () => {
 test("goods that look a bit like a date stay goods", () => {
   for (const [text, expected] of [
     ["26 risol", [26, "risol", null]], ["26 risol 5rb", [26, "risol", 5_000]], ["kue desember 2 box 50rb", [2, "kue desember", 50_000]],
-    ["1 juni bakery 20rb", [1, "juni bakery", 20_000]], ["ambil 26 risol 5rb", [26, "risol", 5_000]], ["2 mie 10rb", [2, "mie", 10_000]],
+    ["1 juni bakery 20rb", [1, "juni bakery", 20_000]], ["ambil 26 risol 5rb", [26, "risol", 5_000]], ["5 kue desember", [5, "kue desember", null]], ["2 mie 10rb", [2, "mie", 10_000]],
   ]) assert.deepEqual(goods(readAll(text)), [expected], text);
 });
 
@@ -65,6 +66,10 @@ test("a date that is not used for the pickup is shown, not dropped", () => {
   assert.deepEqual(unread(readChat(typed, "10 risol @5rb\ndiambil 26 Desember ya", { now: THURSDAY })), ["diambil 26 Desember"]);
   const asked = read("diambil 26 Desember?");
   assert.deepEqual([goods(asked), unread(asked), pickupHint(asked)], [[RISOL], [], unclear("diambil 26 Desember?")]);
+  const two = read("diambil 26 Desember atau 27 Desember");
+  assert.deepEqual([goods(two), unread(two), pickupHint(two)], [[RISOL], [], unclear("diambil 26 Desember atau 27 Desember")]);
+  const party = read("acara 26 Desember");
+  assert.deepEqual([goods(party), unread(party)], [[RISOL], ["acara 26 Desember"]]);
 });
 
 test("a request behind the pickup is shown", () => {
@@ -81,7 +86,7 @@ test("a request behind the pickup is shown", () => {
   }
   // Read as goods, or no request at all: nothing is left to show.
   assert.deepEqual(unread(read("diambil Rabu jam 9, tambah 5 lemper 3rb")), []);
-  assert.deepEqual(unread(read("diambil Rabu jam 9, tolong ya, makasih")), []);
+  for (const line of ["diambil Rabu jam 9, tolong ya, makasih", "minta diantar Rabu ya", "minta tolong dikirim Rabu jam 9 ya"]) assert.deepEqual(unread(read(line)), [], line);
 });
 
 test("a time without a day is filled in, and the hint says that the day was not mentioned", () => {
@@ -155,8 +160,21 @@ test("orders kept by v0.2.1 open in this version", () => {
   for (const order of [readChat(kept, kept.text, { now: THURSDAY }), readChat(openEntry(entry), text, { now: THURSDAY })]) {
     assert.deepEqual([goods(order), unread(order), order.pickup, order.buyer, describeProblems(order)], [[RISOL], [], old.pickup, "Rina", ""]);
   }
+  // Out of the list on the phone it comes without the false item, and with the same total.
+  const stored = (order) => createListStore({ getItem: (key) => (key === "chat-receipt.list" ? JSON.stringify([{ ...entry, order }]) : null) }).read().entries;
+  const [clean] = stored(entry.order);
+  assert.deepEqual([describeEntry(clean).items, describeEntry(clean).problem, describeEntry(clean).total], ["10 risol", "", 50_000]);
+  assert.deepEqual(itemsToPrepare([clean]), [{ text: "10 risol" }]);
+  assert.deepEqual([goods(openEntry(clean)), unread(openEntry(clean))], [[RISOL], []]);
+  // What the seller gave a price or another name stays, and so does the row when the day is nowhere else.
+  for (const change of [{ price: 2_000 }, { name: "kue" }, { isManual: true }]) {
+    assert.equal(stored({ ...entry.order, rows: [rows[0], { ...rows[1], ...change }] })[0].order.rows.length, 2, JSON.stringify(change));
+  }
+  assert.equal(stored({ ...entry.order, pickup: null })[0].order.rows.length, 2);
   const jam = { ...old, text: "10 risol @5rb\ndiambil jam 9 ya kak", rows: [rows[0]], pickup: null, unread: [{ text: "diambil jam 9 ya kak", reason: "number", key: "1|unread|diambil jam 9 ya kak" }] };
-  const facts = describeEntry(addEntry([], { ...createOrder(), ...jam }, { id: "b", addedAt: 1 })[0]);
+  const [noDate] = addEntry([], { ...createOrder(), ...jam }, { id: "b", addedAt: 1 });
+  const facts = describeEntry(noDate);
+  assert.deepEqual([unread(openEntry(noDate)), pickupHint(openEntry(noDate))], [[], noDay("diambil jam 9 ya kak")]);
   assert.deepEqual([facts.problem, facts.pickupHint], ["", noDay("diambil jam 9 ya kak")]);
 });
 

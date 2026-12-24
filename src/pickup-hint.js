@@ -1,12 +1,13 @@
 // What to do with the lines about a pickup: those that were understood are not unread, and those without a clear day
 // are quoted, so that the seller can ask or fill it in. Only for the page, never for the buyer.
 import { isFiller, normalize, tokenize } from "./order-tokens.js";
-import { fromIso, studyPickup, withoutPickup } from "./pickup.js";
+import { fromIso, studyPickup } from "./pickup.js";
+import { withoutAsking, withoutPickup } from "./pickup-phrase.js";
 
 const MOST_QUOTES = 3;
 
 // Words around a pickup that ask for nothing more. Filler that can be an order or a request is not in here.
-const REQUEST = /^(?:tambah(?:in|an)?|nambah|minta|mnta|harga(?:nya)?|hrg|seharga|sebanyak|sebesar|rupiah)$/i;
+const REQUEST = /^(?:(?:di)?tambah(?:in|an)?|nambah|minta|mnta|harga(?:nya)?|hrg|seharga|sebanyak|sebesar|rupiah)$/i;
 const AROUND = /^(?:(?:di)?(?:ambil|jemput|antar|anter|kirim)(?:nya)?|sendiri|pas|nanti|terima|kasih|terimakasih|kalau|kalo|klo|atau|mungkin|kayaknya|kapan|jadi|jadinya)$/i;
 const ASKED = /(?:^|[^\p{L}])(?:bisa|boleh)(?!\p{L}).*?[^\p{L}](ga|gak|gk|nggak|ngga|enggak|tidak|tdk)(?: (?:ya|kak|ka|kk|bu|pak|mas|mba|mbak|bang|min))* ?\??$/iu;
 
@@ -16,14 +17,15 @@ const keyOf = (words) => `pickup|${words}`;
 // The quotes to show now. A clear day that the seller took away needs none.
 function openQuotes(order, { pickup, quotes }) {
   const isPersonAsked = order.sender === null && order.senders.length > 1;
-  if (order.pickup?.date || isPersonAsked || (pickup && new Set(order.ignored).has(keyOf(pickup.source)))) return [];
+  if (order.pickup?.date || isPersonAsked || (pickup?.date && new Set(order.ignored).has(keyOf(pickup.source)))) return [];
   return quotes.slice(-MOST_QUOTES); // the last words count most
 }
 
 /** One calm sentence for next to the empty date, or "". */
 export function pickupHint(order) {
-  const quotes = openQuotes(order, study(order));
-  return quotes.length > 0 ? `Tanggalnya belum jelas: ${quotes.map((quote) => `“${quote}”`).join(" dan ")}.` : "";
+  const reading = study(order);
+  const quotes = openQuotes(order, reading);
+  return quotes.length > 0 ? `${reading.isDayNamed ? "Tanggalnya belum jelas" : "Harinya belum disebut"}: ${quotes.map((quote) => `“${quote}”`).join(" dan ")}.` : "";
 }
 
 /** Whether the chat says anything about a pickup. */
@@ -52,7 +54,7 @@ function knownLines(order) {
   const ignored = new Set(order.ignored);
   const { pickup, understood, quotes } = reading;
   // Another day than the one that is filled in stays unread: the buyer may have changed it.
-  const isUsed = pickup && (ignored.has(keyOf(pickup.source)) || (order.pickup?.date === pickup.date
+  const isUsed = pickup && (ignored.has(keyOf(pickup.source)) || (order.pickup && (!pickup.date || order.pickup.date === pickup.date)
     && (!pickup.time || order.pickup.time.toLowerCase() === pickup.time.toLowerCase())));
   if (isUsed) return understood;
   return [...openQuotes(order, reading), ...quotes.filter((quote) => ignored.has(keyOf(quote)))];
@@ -75,7 +77,7 @@ function findRest(text, known) {
 
 function saysOnlyPickup(words) {
   const question = ASKED.exec(words)?.[1].toLowerCase();
-  return tokenize(normalize(withoutPickup(words))).every((token) => {
+  return tokenize(normalize(withoutPickup(withoutAsking(words)))).every((token) => {
     const word = token.text.toLowerCase();
     return (isFiller(token) && !REQUEST.test(word)) || AROUND.test(word) || word === question;
   });

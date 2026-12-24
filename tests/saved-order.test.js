@@ -27,13 +27,13 @@ function reopen(order, storage = fakeStorage()) {
 }
 
 test("the text comes back, and is read again", () => {
-  const order = reopen(read("2 risol 5rb\nkirim jam 10\nongkir 10rb\ntotal 20rb"));
-  assert.equal(order.text, "2 risol 5rb\nkirim jam 10\nongkir 10rb\ntotal 20rb");
+  const order = reopen(read("2 risol 5rb\nbuka jam 10\nongkir 10rb\ntotal 20rb"));
+  assert.equal(order.text, "2 risol 5rb\nbuka jam 10\nongkir 10rb\ntotal 20rb");
   assert.deepEqual([order.rows.length, order.unread.length, order.statedTotals, summarize(order).total], [1, 1, [20_000], 20_000]);
 });
 
 test("the choices come back: per kilo or for all, prices, names, own rows, ignored lines", () => {
-  const before = read("beras 5kg 70rb\n3 kopi\n1 teh 3rb\n2 risol 5rb\nkirim jam 10");
+  const before = read("beras 5kg 70rb\n3 kopi\n1 teh 3rb\n2 risol 5rb\nbuka jam 10");
   before.rows[0].basis = "total";
   Object.assign(before.rows[1], { price: 4_000, name: "kopi susu" });
   before.ignored.add(before.rows[2].key).add(before.unread[0].key);

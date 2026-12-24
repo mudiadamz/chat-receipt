@@ -1,55 +1,27 @@
 // When an order is picked up or brought. Read from the chat only when it is clear, and kept as a real date:
 // "besok" must not move along when the list is opened a day later. The time stays in the words of the chat,
 // because "jam 9" does not say morning or evening.
-import { COUNT_UNITS, SIZE_UNITS } from "./order-words.js";
-import { isFiller, normalize, tokenize } from "./order-tokens.js";
 import { readLines } from "./parse-order.js";
+import { DOUBT, MONTHS, ONE_CLOCK, ONE_DAY, ONE_TIME, findMarkedTimes, findPhrases, judge } from "./pickup-phrase.js";
 
 const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const MONTHS = ["januari|jan", "februari|pebruari|feb", "maret|mar", "april|apr", "mei", "juni|jun", "juli|jul", "agustus|agst|agt|ags|agu",
-  "september|sept|sep", "oktober|okt", "november|nopember|nov|nop", "desember|des"];
-
-const WEEKDAY = "senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad";
-const PART = "(?:pagi|siang|sore|malam|malem)";
-const ABOUT = "(?:sebelum|sblm|setelah|sesudah|habis|abis|sekitar|sekitaran|paling lambat|paling telat|maksimal)";
-const HOUR = "\\d{1,2}(?:[.:]\\d{2})?";
-const CLOCK = `(?:${ABOUT} )?(?:jam|pukul|pkl) ?${HOUR}(?: ?- ?${HOUR})?(?: ${PART})?`;
-const TIME = `(?:${PART} )?${CLOCK}|${PART}`;
-const DATE = `(?:(?:tgl|tanggal) )?(?:\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}-\\d{1,2}-\\d{4}|\\d{1,2} (?:${MONTHS.join("|")})(?: \\d{4})?)|(?:tgl|tanggal) \\d{1,2}`;
-const DAY = `(?:hari )?(?:hari ini|besok|bsk|lusa|nanti(?= (?:${TIME}))|malam (?:${WEEKDAY})|(?:${WEEKDAY})(?: (?:ini|depan))?|${DATE})`;
-const BETWEEN = "[ ,()]+";
-const MARKER = "(?:(?:di)?(?:ambil|jemput|antar|anter|kirim)(?:nya)?|buat|untuk|utk)";
-const POLITE = "(?:(?:pas|ya|aja|saja|sendiri|kak|bu|pak|mas|mba|mbak|bang) )*";
-const START = "(^|[^\\p{L}\\p{N}/.:-])";
-const END = "(?![\\p{L}\\p{N}/])";
-
-const PHRASE = new RegExp(
-  `${START}((${MARKER} ${POLITE})?(?:(?:${TIME})${BETWEEN})?(?:${DAY})(?:${BETWEEN}(?:${DAY}))*(?:${BETWEEN}(?:${TIME}))?)${END}`, "giu",
-);
-const ONE_DAY = new RegExp(`${START}(${DAY})${END}`, "giu");
-const ONE_CLOCK = new RegExp(`${START}(${CLOCK})${END}`, "giu");
-const ONE_TIME = new RegExp(`${START}(${TIME})${END}`, "iu");
-const EVERY_TIME = new RegExp(`${START}(${TIME})${END}`, "giu");
-const CLAUSE_END = /[,.;!]+(?= |$)/g;
-const DOUBT = /\?|(?:^|[^\p{L}])(?:kalau|kalo|klo|atau|jangan|jgn|gak|ga|gk|nggak|ngga|enggak|tidak|tdk|belum|blm|mungkin|kayaknya|bisa|boleh|batal|gajadi|kapan)(?!\p{L})/iu;
-const MONEY = /(?:^|[^\p{L}])(?:transfer|ditransfer|tf|trf|bayar|dibayar|bayarnya|uang|uangnya|dp|lunas|pelunasan|bukti|rekening|rek|sisanya)(?!\p{L})/iu;
-const FRACTION = /^(?:1\/[2348]|3\/4)$/;
-
 /**
  * @param {string} text the whole chat
  * @param {{sender?: string, now: Date}} options `now`: the day the chat was pasted, for messages without a date
- * @returns {{date: string, time: string, source: string}|null} `date` as 2026-12-24, `source` the words it was read from
+ * @returns {{date: string, time: string, source: string}|null} `date` as 2026-12-24, or empty
+ *   when only a time was named. `source` the words it was read from
  */
 export const readPickup = (text, options) => studyPickup(text, options).pickup;
 
 /**
  * The pickup, and the lines it is about.
- * @returns {{pickup: object|null, understood: string[], quotes: string[]}} `understood`: the lines that say this pickup and
+ * @returns {{pickup: object|null, understood: string[], quotes: string[], isDayNamed: boolean}} `understood`: the lines that say this pickup and
  *   nothing against it. `quotes`: what the chat says about the pickup, in its own words, to show when it is not clear
  */
 export function studyPickup(text, { sender, now }) {
   const found = [];
+  const times = [];
   const clocks = new Set();
   const lines = [];
   for (const line of readLines(String(text ?? ""), [])) {
@@ -59,43 +31,54 @@ export function studyPickup(text, { sender, now }) {
     const inLine = [];
     const clocksInLine = [...words.matchAll(ONE_CLOCK)].map((match) => ({ start: match.index + match[1].length, phrase: match[2] }));
     for (const { phrase } of clocksInLine) clocks.add(phrase.toLowerCase());
-    for (const { start, phrase, marker } of findPhrases(words)) {
-      const date = resolve(phrase, base, now);
+    const phrases = findPhrases(words);
+    for (const { start, phrase, marker, isVague } of phrases) {
+      const date = isVague ? null : resolve(phrase, base, now);
       const time = ONE_TIME.exec(phrase.replace(ONE_DAY, (whole, edge) => `${edge} `))?.[2] ?? "";
       const { isAbout, isAlone, isMoney } = judge({ words, start, phrase, marker, time });
       inLine.push({ date, time, source: phrase, start, phrase, isAbout, isAlone, isMoney, isClear: isAbout && date !== null && !DOUBT.test(words) });
     }
+    const timesInLine = findMarkedTimes(words, phrases).map((time) => {
+      const { isAbout } = judge({ words, ...time });
+      return { ...time, source: time.phrase, isAbout, isClear: isAbout && !DOUBT.test(words) };
+    });
     found.push(...inLine);
-    lines.push({ words, inLine, clocksInLine });
+    times.push(...timesInLine);
+    lines.push({ words, inLine, clocksInLine, timesInLine });
   }
   return {
-    pickup: settle(found, clocks),
-    understood: lines.filter(({ inLine }) => inLine.some(({ isClear }) => isClear)).map(({ words }) => words),
-    quotes: found.some(({ isAbout }) => isAbout) ? [...new Set(lines.map((line) => quoteLine(line, clocks.size > 1)).filter(Boolean))] : [],
+    pickup: found.length > 0 ? settle(found, times, clocks) : settleTime(times, clocks),
+    understood: lines.filter(({ inLine, timesInLine }) => [...inLine, ...timesInLine].some(({ isClear }) => isClear)).map(({ words }) => words),
+    isDayNamed: found.length > 0,
+    quotes: [...found, ...times].some(({ isAbout }) => isAbout) ? [...new Set(lines.map((line) => quoteLine(line, clocks.size > 1)).filter(Boolean))] : [],
   };
 }
 
-function settle(found, clocks) {
+function settle(found, times, clocks) {
   const [pickup] = found.filter(({ isClear }) => isClear);
   // Another day anywhere in the chat, or another time: maybe it was changed, so nobody knows.
   if (!pickup || clocks.size > 1 || found.some(({ date }) => date !== pickup.date)) return null;
-  const time = found.find((other) => other.isClear && other.time)?.time ?? "";
+  const time = [...found, ...times].find((other) => other.isClear && other.time)?.time ?? "";
   if (clocks.size === 1 && !time.toLowerCase().includes([...clocks][0])) return null;
   return { date: pickup.date, time, source: pickup.source };
 }
 
-function findPhrases(words) {
-  return [...words.matchAll(PHRASE)]
-    .map((match) => ({ start: match.index + match[1].length, phrase: match[2], marker: match[3] }))
-    .filter(({ start, phrase }) => !isAmount(phrase, words.slice(start + phrase.length)));
+// "diambil jam 9 ya", and no day anywhere.
+function settleTime(times, clocks) {
+  const [pickup] = times.filter(({ isClear }) => isClear);
+  if (!pickup || clocks.size > 1 || times.some(({ time }) => time.toLowerCase() !== pickup.time.toLowerCase())) return null;
+  if (clocks.size === 1 && !pickup.time.toLowerCase().includes([...clocks][0])) return null;
+  return { date: "", time: pickup.time, source: pickup.source };
 }
 
+const CLAUSE_END = /[,.;!]+(?= |$)/g;
 const MOST_LETTERS = 120; // of one quote
 
 // The part of a line that is about the pickup, up to a comma or the end of a sentence: "diambil minggu depan ya kak".
-function quoteLine({ words, inLine, clocksInLine }, hasOtherTime) {
+function quoteLine({ words, inLine, clocksInLine, timesInLine }, hasOtherTime) {
   const isLineAbout = inLine.some(({ isAbout }) => isAbout);
   const parts = inLine.filter(({ isAbout, isAlone, isMoney }) => isAbout || isAlone || (isLineAbout && !isMoney));
+  parts.push(...timesInLine.filter(({ isAbout }) => isAbout));
   // "eh jam 10 aja", after "diambil besok jam 9"
   if (hasOtherTime) parts.push(...clocksInLine.filter(({ start, phrase }) => judge({ words, start, phrase, time: phrase }).isAlone));
   if (parts.length === 0) return "";
@@ -107,39 +90,6 @@ function quoteLine({ words, inLine, clocksInLine }, hasOtherTime) {
   // The doubt can be in another part of the line: "kalau tidak hujan, diambil besok".
   if (DOUBT.test(words) && !DOUBT.test(quote) && words.length <= MOST_LETTERS) quote = words;
   return quote.length > MOST_LETTERS ? `${quote.slice(0, MOST_LETTERS).trim()}…` : quote;
-}
-
-/** What is left of a text without the days and times of a pickup. */
-export function withoutPickup(text) {
-  let rest = "";
-  let end = 0;
-  for (const { start, phrase } of findPhrases(text)) {
-    rest += `${text.slice(end, start)} `;
-    end = start + phrase.length;
-  }
-  return (rest + text.slice(end)).replace(EVERY_TIME, (whole, edge) => `${edge} `);
-}
-
-// "1/2 kg ayam" and "sabtu 1/2 kg": a quantity, not the first of February.
-function isAmount(phrase, after) {
-  const [last] = phrase.split(" ").slice(-1);
-  const next = /^ ?(\p{L}+)/u.exec(after)?.[1].toLowerCase();
-  if (!/^\d+\/\d+$/.test(last)) return false;
-  return COUNT_UNITS.has(next) || SIZE_UNITS.has(next) || (FRACTION.test(last) && next !== undefined && !/tgl|tanggal/i.test(phrase));
-}
-
-const MOST_AROUND = 200; // letters
-
-// `isAbout`: the words are about a pickup. `isAlone`: without "diambil", but they say nothing else, like "eh lusa aja ya".
-function judge({ words, start, phrase, marker, time }) {
-  const before = words.slice(0, start).split(/[,.;!]/).at(-1);
-  const after = words.slice(start + phrase.length).split(/[,.;!]/)[0];
-  if (MONEY.test(before) || MONEY.test(after)) return { isMoney: true, isAlone: false, isAbout: false };
-  if (marker) return { isMoney: false, isAlone: false, isAbout: true };
-  // Without "diambil" the words must say nothing else, and more than only "besok" or "Sabtu".
-  // Nobody writes this many polite words, and a long line must not be read again for each of its days.
-  const isAlone = before.length + after.length <= MOST_AROUND && tokenize(normalize(`${before} ${after}`)).every(isFiller);
-  return { isMoney: false, isAlone, isAbout: isAlone && (/\d/.test(phrase) || time !== "") };
 }
 
 // All days named in the phrase must be the same day: "besok, Kamis 24/12".

@@ -1,5 +1,6 @@
 // The list on this phone. These are orders of real people: when something cannot be kept or read, the page has to say so.
 import { PAYMENTS } from "./order-list.js";
+import { isDate } from "./parse-order.js";
 import { isPickup } from "./pickup.js";
 import { isFee, isRow, isText } from "./saved-order.js";
 
@@ -33,7 +34,7 @@ export function createListStore(storage) {
     try {
       kept = JSON.parse(raw);
     } catch { /* told below */ }
-    const entries = Array.isArray(kept) ? kept.filter(isEntry) : [];
+    const entries = Array.isArray(kept) ? kept.filter(isEntry).map(withoutFalseItems) : [];
     const found = Array.isArray(kept) ? kept.length - entries.length : 1;
     return { entries, damage: earlier + found, isAllLost: wasAllLost || !Array.isArray(kept), raw, found };
   }
@@ -77,6 +78,13 @@ export function createListStore(storage) {
   }
 
   return { read, change, clear, forgetDamage };
+}
+
+// Up to v0.2.1 "diambil 26 Desember" was also an item, 26 of "diambil Desember". It has no price, so no total changes.
+function withoutFalseItems(entry) {
+  const { order } = entry;
+  const rows = order.pickup?.date ? order.rows.filter((row) => row.isManual || row.price !== null || !row.source || !isDate(row, row.source)) : order.rows;
+  return rows.length === order.rows.length ? entry : { ...entry, order: { ...order, rows } };
 }
 
 const isNumberOrNone = (value) => value === null || Number.isSafeInteger(value);

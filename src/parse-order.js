@@ -5,14 +5,16 @@
 import { askPrice, readItems } from "./order-item.js";
 import { cleanLine, isFiller, normalize, tokenize } from "./order-tokens.js";
 import {
-  ALREADY_IN, CLAIM_WORDS, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
+  ALREADY_IN, CLAIM_WORDS, DAY_WORDS, FREE, GREETINGS, NOT_AN_ITEM, ORDER_VERBS, PLACE_WORDS, REQUEST, TALK_ANYWHERE, TALK_FIRST, TOTAL_WORDS,
 } from "./order-words.js";
+import { MONTHS, mentionsPickup, takeOutDays, withoutAsking } from "./pickup-phrase.js";
 import { isPlaceWithPostcode } from "./place.js";
 import { FEES, alone, findFee, splitLine } from "./split-line.js";
 import { joinTwoLines } from "./two-lines.js";
 
 const FREE_WORD = alone(FREE);
 const ALREADY_IN_WORD = alone(ALREADY_IN);
+const REQUEST_WORD = alone(REQUEST);
 
 // "[23/12 14.05] Rina: ", "[14:05, 23/12/2026] Rina: ", "23/12/26 14.05 - Rina: "
 const TIME = "\\d{1,2}[.:]\\d{2}(?:[.:]\\d{2})?(?:\\s?[ap]\\.?m\\.?)?";
@@ -99,16 +101,21 @@ function readLine(line, order) {
   let lastUnread = null;
   const itemsBefore = order.items.length;
   let isPlace = false; // "kirim ke Rina, Jl Mawar 5, Bandung 40100"
-  for (const piece of splitLine(line.text)) {
+  // Who uses the order knows whether the day is the one of the pickup. Here it is only no item.
+  const { text, days } = takeOutDays(line.text);
+  order.unread.push(...days.map((day) => ({ text: day, reason: /\d/.test(day) ? "number" : "no_number" })));
+  const hasRequest = REQUEST_WORD.test(line.text) && mentionsPickup(line.text);
+  for (const piece of splitLine(text)) {
     isPlace ||= startsWithPlace(piece.text);
-    const reason = readPiece(piece.text, { isListed: line.isListed, isPlace, earlier: order.items.length - itemsBefore }, order);
+    const context = { isListed: line.isListed, isPlace, hasRequest, earlier: order.items.length - itemsBefore };
+    const reason = readPiece(piece.text, context, order);
     if (!reason) {
       lastUnread = null;
     } else if (lastUnread) { // "Jl. Mawar 12, RT 3, Depok" is one entry, not three
       lastUnread.entry.text = line.text.slice(lastUnread.start, piece.end);
       if (reason === "number") lastUnread.entry.reason = "number";
     } else {
-      lastUnread = { entry: { text: piece.text, reason }, start: piece.start };
+      lastUnread = { entry: { text: line.text.slice(piece.start, piece.end), reason }, start: piece.start };
       order.unread.push(lastUnread.entry);
     }
   }
@@ -133,14 +140,35 @@ function readPiece(source, context, order) {
     return reason && readBeforeTotal(source, context, order) ? null : reason;
   }
   if (readStatedTotal(tokens, order)) return null;
-  if (!hasNumber) return readWithoutNumber({ source, text, tokens, words, isListed }, order);
+  if (!hasNumber) {
+    if (context.hasRequest && REQUEST_WORD.test(withoutAsking(text))) return "no_number"; // "tambah ya" is more than talk here
+    return readWithoutNumber({ source, text, tokens, words, isListed }, order);
+  }
   if (text.includes("~") || words.some((word) => NOT_AN_ITEM.has(word)) || /g(?:a|ak)\s+jadi/i.test(text)) return "number";
   if (isPlace && tokens.filter((token) => token.type === "number" || token.type === "price").length < 2) return "number";
   if (isPlaceWithPostcode(tokens)) return "number";
   const items = readItems(tokens, text);
   if (!items) return readBeforeTotal(source, context, order) ? null : "number";
-  order.items.push(...items.map((item) => ({ ...item, source })));
+  const goods = items.filter((item) => !isDate(item, text));
+  if (goods.length === 0) return "number";
+  if (goods.length < items.length) order.unread.push(...(source.match(DATES) ?? []).map((date) => ({ text: date.trim(), reason: "number" })));
+  order.items.push(...goods.map((item) => ({ ...item, source })));
   return null;
+}
+
+// "26 Desember" is a day. "2 mar 10rb" has a price, and "1 juni bakery" more than a month, so those may be goods.
+const DATES = new RegExp(`(?:^|\\D)\\d{1,2} (?:${MONTHS.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+const FULL_MONTH = new RegExp(`^(?:${MONTHS.map((names) => names.split("|")[0]).join("|")})$`);
+const ANY_MONTH = new RegExp(`^(?:${MONTHS.join("|")})$`);
+
+/** Whether what looks like an item is a day. `text`: the words it was read from. */
+export function isDate({ name, qty, unit, price, question }, text) {
+  const words = name.toLowerCase().split(/\s+/);
+  const month = words.at(-1);
+  if (unit || !Number.isInteger(qty) || qty > 31 || !ANY_MONTH.test(month)) return false;
+  // "acara 26 Desember", but not "5 kue desember"
+  if (price === null && !question) return text.toLowerCase().includes(`${qty} ${month}`);
+  return FULL_MONTH.test(month) && words.slice(0, -1).every((word) => DAY_WORDS.has(word) || PLACE_WORDS.has(word) || /^(?:di)?ambil(?:nya)?$/.test(word));
 }
 
 // "2 risol 5rb 1 kopi 5rb = 15rb": what is in front of the sum, and the sum to compare with.
@@ -158,6 +186,7 @@ function readBeforeTotal(source, context, order) {
   if (trial.items.length + context.earlier < (findFee(source) ? 1 : 2)) return false;
   if (!taken.every(({ amount }) => readStatedTotal(tokenize(normalize(`total ${amount}`)), trial))) return false;
   order.items.push(...trial.items);
+  order.unread.push(...trial.unread);
   order.statedTotals.push(...trial.statedTotals);
   for (const [kind] of FEES) order[kind] = trial[kind];
   return true;

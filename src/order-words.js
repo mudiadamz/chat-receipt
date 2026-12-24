@@ -103,6 +103,9 @@ export const TALK_FIRST = words(`
   sama2 sama-sama biar supaya karena soalnya semuanya semua mohon untuk utk buat rumah rumahnya sisa sisanya tulis
   tulisan tulisannya ucapan ucapannya less pesanan orderan`);
 
+// Behind a pickup these ask for something: "diambil Rabu jam 9, tambah ya". The seller has to see them.
+export const REQUEST = /(?:(?:di)?tambah(?:in|an|kan)?|nambah(?:in)?|minta|mnta|(?:di)?ganti(?:in)?|(?:di)?batal(?:in|kan)?|(?:di)?cancel|(?:g|ga|gak|gk|nggak|ngga|enggak|tidak|tdk) ?jadi|(?:di)?kurangi(?:n)?|ngurangin?)/;
+
 // For a name alone on a line, with its price on the next. With one of these the line is talk, an address or a
 // heading, not the name of an item. Some only say so in front: "rumah Bu Tuti", but "sepatu sekolah".
 export const NEVER_IN_A_NAME = words(`

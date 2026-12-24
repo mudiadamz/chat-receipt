@@ -23,6 +23,7 @@ test("a clear day and time are read", () => {
     "diambil 5 Januari": ["2027-01-05", ""],
     "diambil Sabtu, 26 Desember 2026, sebelum jam 9": ["2026-12-26", "sebelum jam 9"],
     "besok jam 9 ya kak": ["2026-12-24", "jam 9"],
+    "diambil jam 9": ["", "jam 9"],
     "2 risol 5rb, diambil besok jam 9": ["2026-12-24", "jam 9"],
   };
   for (const [text, expected] of Object.entries(cases)) assert.deepEqual(at(text), expected, text);
@@ -31,7 +32,7 @@ test("a clear day and time are read", () => {
 test("anything unclear stays empty", () => {
   for (const text of [
     "", "2 risol 5rb", "besok ya", "sabtu", "besok aku transfer", "transfer besok jam 9", "bisa diambil besok jam 9?", "diambil besok atau lusa",
-    "kalau besok hujan diambil lusa", "diambil jam 9", "diambil Rabu", "diambil Sabtu depan", "diambil minggu depan", "diambil minggu ini",
+    "kalau besok hujan diambil lusa", "diambil Rabu", "diambil Sabtu depan", "diambil minggu depan", "diambil minggu ini",
     "diambil malam minggu", "diambil Jumat 26/12", "diambil 26/13", "diambil 22/12", "ambil 1/2 kg ayam", "ambil 1/2 ayam", "sabtu 1/2 kg ayam 40rb",
     "acara sabtu 26/12", "diambil besok jam 9\neh lusa aja ya", "diambil besok jam 9\neh jam 10 aja", "jangan diambil besok", "diambil 31/11",
   ]) assert.equal(at(text), null, text);

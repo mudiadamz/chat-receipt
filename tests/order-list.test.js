@@ -133,7 +133,7 @@ test("the same chat is already there, other people in one group chat are not", (
 });
 
 test("an order opened again is the same order, and knows where it belongs", () => {
-  const list = listOf(read("beras 5kg 70rb\nkirim jam 10\nDP 20rb", "Rina"));
+  const list = listOf(read("beras 5kg 70rb\nbuka jam 10\nDP 20rb", "Rina"));
   const order = openEntry(list[0]);
   assert.equal(order.listId, list[0].id);
   assert.deepEqual([order.buyer, order.rows.length, order.unread.length, order.deposit.value], ["Rina", 1, 1, 20_000]);
