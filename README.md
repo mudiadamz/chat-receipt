@@ -65,14 +65,6 @@ Masakan rumah, jajanan, kue pesanan, buka PO, jualan di grup. Siapa pun yang pes
 
 **Bisa baca foto atau pesan suara?** Belum.
 
-## Pesanannya sudah terlalu banyak buat ditempel satu-satu?
-
-Saya bisa pasangkan yang jalan sendiri untuk usahamu, misalnya pesanan yang langsung tercatat atau rekap penjualan yang sudah ada di WhatsApp sebelum toko buka.
-
-Gratis sampai jalan: saya pasang dulu, kamu coba 3 hari dengan data sendiri. Cocok, baru bayar.
-
-**[Lihat jasa otomatisasinya](https://admuiux.com/checkout/jasa-automation)**
-
 ---
 
 ## Buat developer
