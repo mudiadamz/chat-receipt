@@ -1,0 +1,175 @@
+// What the page says about a pickup line: nothing when it was understood, a calm hint when its day is not clear.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { listText } from "../src/list-text.js";
+import { addEntry, describeEntry, openEntry } from "../src/order-list.js";
+import { createOrder, describeProblems, readChat, setPickup } from "../src/order-state.js";
+import { hasPickupLine, pickupHint } from "../src/pickup-hint.js";
+import { buildReceipt, receiptText } from "../src/receipt.js";
+
+const THURSDAY = new Date(2026, 11, 24, 10, 0);
+const SATURDAY = new Date(2026, 11, 26, 10, 0);
+const ORDER = "10 risol @5rb";
+const read = (line, { now = THURSDAY, ...options } = {}) => readChat(createOrder(), `${ORDER}\n${line}`, { now, ...options });
+const unread = (order) => order.unread.map(({ text }) => text);
+const hint = (line, options) => pickupHint(read(line, options));
+const quoted = (...quotes) => `Tanggalnya belum jelas: ${quotes.map((quote) => `“${quote}”`).join(" dan ")}.`;
+
+test("a pickup line that was understood is not unread", () => {
+  for (const line of [
+    "diambil Rabu jam 9 ya kak", "Diambil Rabu jam 9", "pesanannya diambil hari Rabu jam 9 pagi ya", "diambil Rabu, 30/12, jam 10.30 ya kak",
+    "aku ambil besok jam 9 ya, makasih", "diambil Rabu jam 9 terima kasih", "besok jam 9 ya kak", "diambil Rabu jam 9 ya\njadi diambil Rabu jam 9 ya kak",
+  ]) {
+    const order = read(line);
+    assert.ok(order.pickup?.date, line);
+    assert.deepEqual([unread(order), describeProblems(order), pickupHint(order)], [[], "", ""], line);
+  }
+});
+
+test("on the line of the item, or alone in the chat, it is understood too", () => {
+  const order = readChat(createOrder(), "10 risol @5rb, diambil Rabu jam 9 ya kak", { now: THURSDAY });
+  assert.deepEqual([order.pickup.date, unread(order), order.rows.length], ["2026-12-30", [], 1]);
+  const alone = readChat(createOrder(), "diambil Rabu jam 9 ya kak", { now: THURSDAY });
+  assert.deepEqual([alone.pickup.date, unread(alone), hasPickupLine(alone)], ["2026-12-30", [], true]);
+  assert.equal(hasPickupLine(readChat(createOrder(), "halo kak", { now: THURSDAY })), false);
+});
+
+test("of a line that is partly understood, the rest is still shown", () => {
+  const cases = {
+    "diambil Rabu jam 9, sama tambah lemper ya": ["sama tambah lemper ya"],
+    "tambah lemper ya, diambil Rabu jam 9": ["tambah lemper ya"],
+    "diambil Rabu jam 9, transfer 50rb ya": ["transfer 50rb ya"],
+    // Without a comma nobody knows where the other part starts, so all of it.
+    "diambil Rabu jam 9 sama tambah lemper ya": ["diambil Rabu jam 9 sama tambah lemper ya"],
+    "diambil Rabu jam 9 tambah ya": ["diambil Rabu jam 9 tambah ya"],
+    "diambil Rabu jam 9 di Jl Mawar 5": ["diambil Rabu jam 9 di Jl Mawar 5"],
+    "diambil Rabu jam 9 2": ["diambil Rabu jam 9 2"],
+    "diambil Rabu jam 9 bayar 50rb": ["diambil Rabu jam 9 bayar 50rb"],
+  };
+  for (const [line, expected] of Object.entries(cases)) {
+    const order = read(line);
+    assert.deepEqual([unread(order), order.pickup.date], [expected, "2026-12-30"], line);
+    assert.match(describeProblems(order), /1 tulisan belum kebaca/, line);
+  }
+  // Without a number left it is a name, so the page asks for its price next.
+  assert.equal(read("diambil Rabu jam 9, sama tambah lemper ya").unread[0].reason, "no_number");
+  assert.equal(read("diambil Rabu jam 9, sama tambah 5 lemper ya").rows[1].name, "lemper");
+});
+
+test("a pickup line without a clear day is quoted, and blocks nothing", () => {
+  for (const line of [
+    "diambil minggu depan ya kak", "bisa diambil besok?", "bisa diambil besok jam 9 ga kak?", "diambil besok atau lusa ya", "diambil besok jam 9 atau lusa jam 10",
+    "kalau bisa diambil besok jam 9", "diambil malam Minggu jam 7", "diambil Jumat 26/12", "diambil Kamis ya", "buat minggu ini", "diambil 31/11",
+  ]) {
+    const order = read(line);
+    assert.deepEqual([order.pickup, pickupHint(order), unread(order), describeProblems(order)], [null, quoted(line), [], ""], line);
+  }
+  assert.equal(hint("diambil Sabtu ya", { now: SATURDAY }), quoted("diambil Sabtu ya"));
+  assert.equal(hint("diambil besok jam 9\neh lusa aja ya"), quoted("diambil besok jam 9", "eh lusa aja ya"));
+  assert.equal(hint("diambil besok jam 9\neh jam 10 aja"), quoted("diambil besok jam 9", "eh jam 10 aja"));
+});
+
+test("only the words about the pickup are quoted", () => {
+  assert.equal(hint("3 lemper 4rb, diambil minggu depan ya kak, makasih"), quoted("diambil minggu depan ya kak"));
+  assert.equal(hint("diambil besok jam 10.30, atau lusa ya. Makasih"), quoted("diambil besok jam 10.30, atau lusa ya"));
+  const long = hint(`diambil minggu depan ${"kalau tidak hujan ".repeat(30)}`);
+  assert.ok(long.length < 200 && long.includes("…"), long);
+});
+
+test("no hint for a line that is about something else", () => {
+  for (const line of [
+    "makasih ya", "minggu depan aku transfer ya", "transfer besok atau lusa?", "acara Sabtu 26/12", "besok buka jam 8?", "minggu depan ada promo?",
+    "ambil 1/2 kg ayam", "besok ya", "bayarnya pas diambil minggu depan",
+  ]) assert.equal(hint(line), "", line);
+  assert.equal(pickupHint(createOrder()), "");
+});
+
+test("an unclear line that says more is still shown as unread, also after the date is filled in", () => {
+  for (const [line, expected] of [
+    ["diambil minggu depan jam 9, sama tambah lemper ya", "sama tambah lemper ya"],
+    ["diambil Rabu atau Kamis jam 9 sama 2 lemper", "diambil Rabu atau Kamis jam 9 sama 2 lemper"],
+    ["batal diambil besok jam 9", "batal diambil besok jam 9"],
+    ["ga jadi diambil besok jam 9", "ga jadi diambil besok jam 9"],
+  ]) {
+    const order = read(line);
+    assert.notEqual(pickupHint(order), "", line);
+    if (order.rows.length === 1) assert.deepEqual(unread(order), [expected], line);
+    setPickup(order, { date: "2026-12-30", time: "", source: null });
+    if (order.rows.length === 1) assert.deepEqual(unread(readChat(order, order.text, { now: THURSDAY })), [expected], line);
+  }
+});
+
+test("the hint goes when the seller fills in the date, not with only a time, and is back when it is emptied", () => {
+  let order = read("diambil minggu depan jam 9 ya kak");
+  const text = quoted("diambil minggu depan jam 9 ya kak");
+  setPickup(order, { date: "", time: "sore", source: null });
+  assert.equal(pickupHint(order), text);
+  setPickup(order, { date: "2027-01-03", time: "jam 9", source: null });
+  assert.equal(pickupHint(order), "");
+  order = readChat(order, `${order.text}\n1 teh 3rb`, { now: THURSDAY });
+  assert.deepEqual([pickupHint(order), unread(order), order.pickup.date], ["", [], "2027-01-03"]);
+  setPickup(order, null);
+  assert.equal(pickupHint(order), text);
+});
+
+test("a clear day that the seller took away or changed needs no hint", () => {
+  const order = read("diambil Rabu jam 9 ya kak");
+  setPickup(order, null);
+  const again = readChat(order, `${order.text}\n1 teh 3rb`, { now: THURSDAY });
+  assert.deepEqual([again.pickup, pickupHint(again), unread(again)], [null, "", []]);
+});
+
+test("another day that is written after the seller filled one in is not hidden", () => {
+  const order = read("makasih ya");
+  setPickup(order, { date: "2026-12-30", time: "jam 9", source: null });
+  for (const line of ["diambil Jumat jam 10 ya", "diambil Jumat atau Sabtu jam 10 ya"]) {
+    const later = readChat(order, `${order.text}\n${line}`, { now: THURSDAY });
+    assert.deepEqual([later.pickup.date, unread(later)], ["2026-12-30", [line]], line);
+  }
+  assert.deepEqual(unread(readChat(order, `${order.text}\ndiambil Rabu jam 9 ya`, { now: THURSDAY })), []);
+});
+
+test("besok, written under a chat from an earlier day, is asked", () => {
+  const old = readChat(createOrder(), ORDER, { now: THURSDAY });
+  const order = readChat(old, `${ORDER}\ndiambil besok jam 9`, { now: SATURDAY });
+  assert.deepEqual([order.pickup, pickupHint(order), unread(order)], [null, quoted("diambil besok jam 9"), []]);
+});
+
+test("with several people, only the chosen one is quoted", () => {
+  const chat = "[24/12 09.05] Rina: 10 risol @5rb\n[24/12 09.06] Rina: diambil minggu depan ya\n[24/12 09.07] Sari: 2 teh 3rb\n[24/12 09.08] Sari: diambil lusa jam 9";
+  const order = readChat(createOrder(), chat, { now: THURSDAY });
+  assert.equal(pickupHint(order), ""); // first: whose order is it?
+  assert.equal(pickupHint(readChat(order, chat, { sender: "Rina", now: THURSDAY })), quoted("diambil minggu depan ya"));
+  const sari = readChat(order, chat, { sender: "Sari", now: THURSDAY });
+  assert.deepEqual([pickupHint(sari), unread(sari), sari.pickup.date], ["", [], "2026-12-26"]);
+});
+
+test("the list says the same, and an order kept by an older version too", () => {
+  const listOf = (order) => addEntry([], order, { id: "a", addedAt: 1 });
+  const unclear = listOf(read("diambil minggu depan jam 9 ya kak"));
+  const facts = describeEntry(unclear[0]);
+  assert.deepEqual([facts.problem, facts.pickupHint], ["", quoted("diambil minggu depan jam 9 ya kak")]);
+  assert.deepEqual(describeEntry(listOf(read("diambil Rabu jam 9 ya kak"))[0]).pickupHint, "");
+  assert.match(describeEntry(listOf(read("diambil Rabu jam 9, sama tambah lemper ya"))[0]).problem, /1 tulisan belum kebaca/);
+  assert.equal(pickupHint(openEntry(unclear[0])), facts.pickupHint);
+  // v0.2.1 kept these lines as unread.
+  const old = structuredClone(unclear[0]);
+  old.order.unread = [{ text: "diambil minggu depan jam 9 ya kak", reason: "number", key: "1|unread|diambil minggu depan jam 9 ya kak" }];
+  assert.deepEqual([describeEntry(old).problem, describeEntry(old).pickupHint], ["", facts.pickupHint]);
+});
+
+test("nothing about it is in the receipt, its text or the copied list", () => {
+  const order = read("diambil minggu depan ya kak");
+  const plain = readChat(createOrder(), ORDER, { now: THURSDAY });
+  const receipt = (from) => buildReceipt(from, { shop: "Dapur Sari", buyer: "Rina", date: THURSDAY });
+  assert.deepEqual(receipt(order), receipt(plain));
+  assert.equal(receiptText(receipt(order)), receiptText(receipt(plain)));
+  assert.doesNotMatch(listText(addEntry([], order, { id: "a", addedAt: 1 }), THURSDAY), /belum jelas|minggu depan/);
+});
+
+test("a very long chat is read quickly", () => {
+  const start = performance.now();
+  pickupHint(read("diambil minggu depan jam 9, ".repeat(700)));
+  read("diambil minggu depan jam 9 ya\n".repeat(700));
+  assert.ok(performance.now() - start < 5_000);
+});

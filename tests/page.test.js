@@ -39,6 +39,12 @@ test("the place for what the buyer says is there, empty and hidden", () => {
   assert.match(html, /<button[^>]*id="claim-confirm"[^>]*>Ya, sudah masuk<\/button>/);
 });
 
+test("the place for the pickup hint is there, empty and hidden, right under the date", () => {
+  assert.match(html, /<p id="pickup-hint"[^>]* hidden><\/p>/);
+  assert.match(html, /<input id="pickup-date"[^>]*aria-describedby="pickup-hint"/);
+  assert.ok(html.indexOf('id="pickup-hint"') > html.indexOf('id="pickup-time"') && html.indexOf('id="pickup-hint"') < html.indexOf('id="add-to-list"'));
+});
+
 test("typed text never becomes HTML", () => {
   for (const [name, code] of scripts) {
     assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(/, name);
@@ -47,7 +53,7 @@ test("typed text never becomes HTML", () => {
 
 test("the parser and list modules know nothing about the page", () => {
   for (const name of ["amounts.js", "number-words.js", "order-words.js", "order-tokens.js", "two-lines.js", "split-line.js", "place.js",
-    "parse-order.js", "pickup.js", "payment-claim.js", "order-list.js", "list-text.js", "list-store.js"]) {
+    "parse-order.js", "pickup.js", "pickup-hint.js", "payment-claim.js", "order-list.js", "list-text.js", "list-store.js"]) {
     assert.doesNotMatch(read(`src/${name}`), /\b(?:document|window|localStorage)\b/, name);
   }
 });
