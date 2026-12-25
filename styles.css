@@ -260,3 +260,8 @@ body.has-list { background: var(--paper); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* ---- Who made it ---- */
+.maker a + a { margin-left: 1rem; }
+.maker { padding: 1.1rem 1rem 1.3rem; font-size: .92rem; text-align: center; }
+.maker a { display: inline-block; padding: .55rem 0; color: inherit; font-weight: 700; text-underline-offset: 3px; }

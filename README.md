@@ -65,14 +65,6 @@ Masakan rumah, jajanan, kue pesanan, buka PO, jualan di grup. Siapa pun yang pes
 
 **Bisa baca foto atau pesan suara?** Belum.
 
-## Pesanannya sudah terlalu banyak buat ditempel satu-satu?
-
-Saya bisa pasangkan yang jalan sendiri untuk usahamu, misalnya pesanan yang langsung tercatat atau rekap penjualan yang sudah ada di WhatsApp sebelum toko buka.
-
-Gratis sampai jalan: saya pasang dulu, kamu coba 3 hari dengan data sendiri. Cocok, baru bayar.
-
-**[Lihat jasa otomatisasinya](https://admuiux.com/checkout/jasa-automation)**
-
 ---
 
 ## Buat developer
@@ -106,3 +98,7 @@ Catatan pengerjaan, keputusan tersulit, dan kesalahannya ada di [NOTES.md](NOTES
 ## English summary
 
 A static page for people in Indonesia who sell through chat. Paste the buyer's order message and get the total plus a receipt picture to send back. It reads prices the way people type them (`5rb`, `goceng`, `1,5jt`, `10k`), asks about anything that can mean two things instead of guessing, and lists every line with a number it could not read. Orders can be kept in a list on the phone, with who has paid, when it is picked up, and what has to be made. Vanilla JavaScript, no dependencies, no build step, no requests to other hosts. The parser modules are DOM-free and reusable. MIT licence.
+
+## Pembuatnya
+
+Dibuat oleh [Adam Mudianto](https://mudiadamz.github.io/speaking/), developer lead. Membuat software sejak 2015. Ada yang mau ditanyakan? Sapa saja di [Threads @adm.uiux](https://www.threads.com/@adm.uiux).
