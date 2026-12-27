@@ -2,35 +2,16 @@
 
 ## Status
 
-v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
+v0.2.2: a pickup line is no longer shown as unread, and an unclear day gets a hint. It is live once it is on main. v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
 
 Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide, with a look at 1280. Not yet tried on a real phone.
 
-## On the branch `pickup-date-hints`, not live yet
+## Left at the merge of `pickup-date-hints`
 
-**Merge into main only after Mon 28 Dec 2026 12:00 WIB.** A video filmed on v0.2.1 goes out then, and a push to main changes the live page. Until then the live page has both faults below.
+**Not before Mon 28 Dec 2026 12:00 WIB.** A video filmed on v0.2.1 goes out then, and a push to main changes the live page. The version, this file and the README are ready, so it is only:
 
-- **What was wrong.** "diambil Rabu jam 9 ya kak" filled in the pickup date and time, and was still shown in red as "Belum kebaca". "diambil minggu depan ya kak" left the date empty, and the page only said "Siap dikirim".
-- **Cause of the first.** Two readers go over the chat. `parse-order.js` looks for goods and puts every line with a number and "jam" among the unread ones. `pickup.js` reads the day. Only the list compared the two (`coversLine`), the receipt never did.
-- **Cause of the second.** `readPickup` gave the same `null` for "nothing about a pickup" and "about a pickup, but not clear", so the page could not know that there was something to say.
-- **Now.** `studyPickup` also gives the lines it understood and the words that were not clear. `src/pickup-hint.js` takes the understood part out of the unread lines, and makes the hint "Tanggalnya belum jelas: “diambil minggu depan ya kak”." under the empty date. The receipt and the list use the same functions, also for orders kept by v0.2.1.
-- A line that says more keeps the rest: of "diambil Rabu jam 9, sama tambah lemper ya" the page shows "sama tambah lemper ya". Without a comma the whole line stays. So do "batal" and "ga jadi", and another day that is written after the seller filled one in.
-- The hint is there for a question, "kalau", "atau", two days or two times, "Sabtu" on a Saturday, "malam Minggu", a weekday that does not fit the date, and "besok" under a chat of an earlier day. It goes when the date is filled in and does not block sending. With several senders it waits until one is chosen.
-- It is only on the page: not in the picture, the text for the buyer, or the copied list.
-- A chat with only a pickup line now opens the page with the date filled in and "Belum ada barangnya".
-- **A date with the name of a month is no item.** "diambil 26 Desember" was read twice: `pickup.js` filled in the date, and `parse-order.js` saw 26 pieces of "diambil Desember". The patterns for days are now in `src/pickup-phrase.js`, for both. A day behind "diambil" or "buat" is taken out of the line before the goods are read, so "10 risol buat 26 Desember 5rb" is 10 risol. Any other "26 Desember" that would become an item is shown as unread instead ("acara 26 Desember").
-- **A request in a line about a pickup is shown**: tambah, nambah, minta, ganti, batal, ga jadi, kurangin. The parser drops lines without a number that look like talk, so "tambah ya" behind "diambil Rabu jam 9" was lost without a trace once the pickup was no longer red. "minta diantar besok" is only the pickup.
-- **A time without a day** ("diambil jam 9 ya kak") is filled in, with "Harinya belum disebut: “diambil jam 9 ya kak”." under the empty date. A question or two times are quoted, not filled in. "diambil Rabu" and "diambil jam 9" on two lines belong together.
-- "akhir bulan", "bulan depan", "2 minggu lagi", "3 hari lagi", "minggu ke 2" behind such a word get the hint "Tanggalnya belum jelas". "minggu ke 2" used to be read as next Sunday.
-- An order that v0.2.1 put in the list with "26 diambil Desember" loses that row when the list is read, if it has no price and the pickup day is known. The total stays the same.
-- 238 tests, 27 more than v0.2.1. Six older tests used "kirim jam 10" as a line that is not read; it is now, so they say "buka jam 10".
-- Also checked in Chrome: a list and a box filled by the real v0.2.1, then opened by this version at the same address.
-- Checked in Chrome at 360 and 320 px, served from the branch: both chats, the partly understood one, an ordinary order, HTML in the chat, only a pickup line, a very long word; for the unclear ones also reload, copied texts, the list, correcting it there. No sideways scroll, no console errors, no other host.
-
-At the merge:
-
-- Update the first lines of this file, move this part to Done, and raise the version in `package.json` (0.2.2).
-- README: the answer to "Waktu ambilnya ikut kebaca?" should also say that the page quotes the buyer when the day is not clear. The pictures and the film can stay: none of them shows a pickup line that is unclear or unread.
+- `git fetch origin`, `git switch main`, `git merge --ff-only origin/pickup-date-hints`, `git push origin main`.
+- Look at https://nota.admuiux.com on a phone: "10 risol @5rb" with "diambil Rabu jam 9 ya kak" under it shows the day and nothing in red.
 
 ## The five checks
 
@@ -66,6 +47,25 @@ At the merge:
   - With several senders only the chosen one counts. When nobody is chosen, the line names who said it: "Dapur Sari bilang sudah lunas".
   - The line is read from the chat that was kept, so orders saved by v0.2.0 show it too. Their amounts and payment stay as they were, tested with orders that the code of v0.2.0 stored (`tests/fixtures`).
   - Tried with 160 made-up chats. Checked in Chrome at both widths: both chats, tap, take back, reload, copied texts, a v0.2.0 list. No sideways scroll, no console errors.
+- v0.2.2, the pickup hints (`src/pickup-hint.js`, `src/pickup-phrase.js`):
+  - **What was wrong.** "diambil Rabu jam 9 ya kak" filled in the pickup date and time, and was still shown in red as "Belum kebaca". "diambil minggu depan ya kak" left the date empty, and the page only said "Siap dikirim".
+  - **Cause of the first.** Two readers go over the chat. `parse-order.js` looks for goods and puts every line with a number and "jam" among the unread ones. `pickup.js` reads the day. Only the list compared the two (`coversLine`), the receipt never did.
+  - **Cause of the second.** `readPickup` gave the same `null` for "nothing about a pickup" and "about a pickup, but not clear", so the page could not know that there was something to say.
+  - **Now.** `studyPickup` also gives the lines it understood and the words that were not clear. `src/pickup-hint.js` takes the understood part out of the unread lines, and makes the hint "Tanggalnya belum jelas: “diambil minggu depan ya kak”." under the empty date. The receipt and the list use the same functions, also for orders kept by v0.2.1.
+  - A line that says more keeps the rest: of "diambil Rabu jam 9, sama tambah lemper ya" the page shows "sama tambah lemper ya". Without a comma the whole line stays. So do "batal" and "ga jadi", and another day that is written after the seller filled one in.
+  - The hint is there for a question, "kalau", "atau", two days or two times, "Sabtu" on a Saturday, "malam Minggu", a weekday that does not fit the date, and "besok" under a chat of an earlier day. It goes when the date is filled in and does not block sending. With several senders it waits until one is chosen.
+  - It is only on the page: not in the picture, the text for the buyer, or the copied list.
+  - A chat with only a pickup line now opens the page with the date filled in and "Belum ada barangnya".
+  - **A date with the name of a month is no item.** "diambil 26 Desember" was read twice: `pickup.js` filled in the date, and `parse-order.js` saw 26 pieces of "diambil Desember". The patterns for days are now in `src/pickup-phrase.js`, for both. A day behind "diambil" or "buat" is taken out of the line before the goods are read, so "10 risol buat 26 Desember 5rb" is 10 risol. Any other "26 Desember" that would become an item is shown as unread instead ("acara 26 Desember").
+  - **A request in a line about a pickup is shown**: tambah, nambah, minta, ganti, batal, ga jadi, kurangin. The parser drops lines without a number that look like talk, so "tambah ya" behind "diambil Rabu jam 9" was lost without a trace once the pickup was no longer red. "minta diantar besok" is only the pickup.
+  - **A time without a day** ("diambil jam 9 ya kak") is filled in, with "Harinya belum disebut: “diambil jam 9 ya kak”." under the empty date. A question or two times are quoted, not filled in. "diambil Rabu" and "diambil jam 9" on two lines belong together.
+  - "akhir bulan", "bulan depan", "2 minggu lagi", "3 hari lagi", "minggu ke 2" behind such a word get the hint "Tanggalnya belum jelas". "minggu ke 2" used to be read as next Sunday.
+  - An order that v0.2.1 put in the list with "26 diambil Desember" loses that row when the list is read, if it has no price and the pickup day is known. The total stays the same.
+  - 239 tests, 28 more than v0.2.1. Six older tests used "kirim jam 10" as a line that is not read; it is now, so they say "buka jam 10".
+  - Also checked in Chrome: a list and a box filled by the real v0.2.1, then opened by this version at the same address.
+  - Checked in Chrome at 360 and 320 px, served from the branch: both chats, the partly understood one, an ordinary order, HTML in the chat, only a pickup line, a very long word; for the unclear ones also reload, copied texts, the list, correcting it there. No sideways scroll, no console errors, no other host.
+  - The line under the list also says that an iPhone may remove it by itself. The advice to copy the list is in that sentence, once.
+  - Looked at again on 27 Dec 2026, at 360 and 320 px: "diambil 26 Desember" (a day too late) is quoted with the hint and not filled in, "28 Desember" is filled in as "besok".
 
 ## Left
 
@@ -73,7 +73,7 @@ At the merge:
 - Not read as a claim: "sudah kak" as the answer to "sudah transfer?", "bayar lunas ya", "udah lunas kan", "aku transfer 30rb ya" (that one is shown as unread), and a transfer that is only a picture.
 - With two transfers in one chat the last one is quoted. The other stays in the list of unread lines.
 - The receipt does not say "Lunas", also not after the tap in the list.
-- The list lives in `localStorage` only: clearing the browser's data removes it, and iPhones may do that by themselves after a week without a visit. The page advises to copy it now and then. There is no way to read a copied list back in.
+- The list lives in `localStorage` only: clearing the browser's data removes it, and iPhones may do that by themselves after a week without a visit. The page says so and advises to copy it now and then. There is no way to read a copied list back in.
 - "besok diambil jam 9", with the day in front, is quoted with the hint, not filled in. "jam 9" without "diambil" stays unread. "diambil sore ini", "malam ini" and "weekend" get no hint.
 - "10 risol 5rb 26 Desember", without "diambil" or "buat", shows the date as unread and does not fill it in. "kue 17 agustus 5 box 50rb" is still read wrong, as 17 "kue" and 5 box "agustus".
 - The hint always says that the day is not clear, also when it was only the time ("jam 9", later "jam 10"), or when another line names another day ("diambil lusa", "besok aku transfer"). A time in an unclear line is quoted, not filled in.

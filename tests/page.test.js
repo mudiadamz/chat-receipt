@@ -29,6 +29,14 @@ test("the page says that the chat is kept on this phone, and which button remove
   assert.match(html, /<button[^>]*id="clear-list"[^>]*>Hapus semua pesanan<\/button>/);
 });
 
+test("the list says that it is only on this phone, and that an iPhone may lose it", () => {
+  const [list] = html.match(/^( *)<section\b[^>]*\bid="list"[\s\S]*?^\1<\/section>/m);
+  const [, sentence] = list.match(/<p class="note">([^<]+)<\/p>\s*<button[^>]*id="clear-list"/);
+  assert.equal(sentence, "Daftar ini hanya ada di HP ini. Tapi di iPhone bisa hilang sendiri kalau lama tidak dibuka, jadi salin sesekali.");
+  assert.equal(html.match(/salin sesekali/gi).length, 1); // the advice is there once
+  assert.match(list, /<button[^>]*id="copy-list"[^>]*>Salin daftar<\/button>/);
+});
+
 test("a new visitor sees no list", () => {
   assert.match(html, /<section[^>]*id="list"[^>]* hidden>/);
   assert.match(html, /<a[^>]*id="to-list"[^>]* hidden>/);

@@ -59,7 +59,7 @@ Masakan rumah, jajanan, kue pesanan, buka PO, jualan di grup. Siapa pun yang pes
 
 **Pembeli bilang "sudah lunas ya kak"?** Kata-katanya ditunjukkan, tapi uangnya baru dihitung setelah kamu cek dan ketuk **Lunas**.
 
-**Waktu ambilnya ikut kebaca?** Kalau jelas, ya: `diambil besok jam 9` atau `Sabtu 26/12`. Kalau tidak jelas, dikosongkan dan kamu isi sendiri.
+**Waktu ambilnya ikut kebaca?** Kalau jelas, ya: `diambil besok jam 9` atau `Sabtu 26/12`. Kalau harinya tidak jelas, tanggalnya dikosongkan dan kata-kata pembelinya ditunjukkan, jadi kamu bisa tanya dulu atau isi sendiri.
 
 **Daftarnya tersimpan di mana?** Hanya di HP kamu, sampai kamu hapus. Ganti HP atau hapus data browser, daftarnya ikut hilang. Jadi salin daftarnya sesekali.
 
