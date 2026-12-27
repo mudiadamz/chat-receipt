@@ -2,7 +2,7 @@
 // "besok" must not move along when the list is opened a day later. The time stays in the words of the chat,
 // because "jam 9" does not say morning or evening.
 import { readLines } from "./parse-order.js";
-import { DOUBT, MONTHS, ONE_CLOCK, ONE_DAY, ONE_TIME, findMarkedTimes, findPhrases, judge } from "./pickup-phrase.js";
+import { DOUBT, MONTHS, ONE_CLOCK, ONE_DAY, ONE_TIME, blankDayChoice, findMarkedTimes, findPhrases, judge } from "./pickup-phrase.js";
 
 const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -16,8 +16,9 @@ export const readPickup = (text, options) => studyPickup(text, options).pickup;
 
 /**
  * The pickup, and the lines it is about.
- * @returns {{pickup: object|null, understood: string[], quotes: string[], isDayNamed: boolean}} `understood`: the lines that say this pickup and
- *   nothing against it. `quotes`: what the chat says about the pickup, in its own words, to show when it is not clear
+ * @returns {{pickup: object|null, understood: string[], quotes: string[], isDayNamed: boolean, isPast: boolean}} `understood`: the lines that say this pickup and
+ *   nothing against it. `quotes`: what the chat says about the pickup, in its own words, to show when it is not clear.
+ *   `isPast`: every day it names is before the day of the message
  */
 export function studyPickup(text, { sender, now }) {
   const found = [];
@@ -32,15 +33,18 @@ export function studyPickup(text, { sender, now }) {
     const clocksInLine = [...words.matchAll(ONE_CLOCK)].map((match) => ({ start: match.index + match[1].length, phrase: match[2] }));
     for (const { phrase } of clocksInLine) clocks.add(phrase.toLowerCase());
     const phrases = findPhrases(words);
+    const hasDoubt = DOUBT.test(words) || blankDayChoice(words) !== words;
     for (const { start, phrase, marker, isVague } of phrases) {
-      const date = isVague ? null : resolve(phrase, base, now);
+      const day = isVague ? null : resolve(phrase, base, now);
+      const isPast = day !== null && day < toIso(base ?? now);
+      const date = isPast && !WITH_YEAR.test(phrase) ? null : day; // a year that was written is not doubted
       const time = ONE_TIME.exec(phrase.replace(ONE_DAY, (whole, edge) => `${edge} `))?.[2] ?? "";
       const { isAbout, isAlone, isMoney } = judge({ words, start, phrase, marker, time });
-      inLine.push({ date, time, source: phrase, start, phrase, isAbout, isAlone, isMoney, isClear: isAbout && date !== null && !DOUBT.test(words) });
+      inLine.push({ date, isPast, time, source: phrase, start, phrase, isAbout, isAlone, isMoney, isClear: isAbout && date !== null && !hasDoubt });
     }
     const timesInLine = findMarkedTimes(words, phrases).map((time) => {
       const { isAbout } = judge({ words, ...time });
-      return { ...time, source: time.phrase, isAbout, isClear: isAbout && !DOUBT.test(words) };
+      return { ...time, source: time.phrase, isAbout, isClear: isAbout && !hasDoubt };
     });
     found.push(...inLine);
     times.push(...timesInLine);
@@ -50,6 +54,7 @@ export function studyPickup(text, { sender, now }) {
     pickup: found.length > 0 ? settle(found, times, clocks) : settleTime(times, clocks),
     understood: lines.filter(({ inLine, timesInLine }) => [...inLine, ...timesInLine].some(({ isClear }) => isClear)).map(({ words }) => words),
     isDayNamed: found.length > 0,
+    isPast: found.some(({ isAbout }) => isAbout) && found.every(({ isPast, isMoney }) => isPast || isMoney),
     quotes: [...found, ...times].some(({ isAbout }) => isAbout) ? [...new Set(lines.map((line) => quoteLine(line, clocks.size > 1)).filter(Boolean))] : [],
   };
 }
@@ -71,6 +76,7 @@ function settleTime(times, clocks) {
   return { date: "", time: pickup.time, source: pickup.source };
 }
 
+const WITH_YEAR = /\d{4}|\d\/\d{1,2}\/\d/;
 const CLAUSE_END = /[,.;!]+(?= |$)/g;
 const MOST_LETTERS = 120; // of one quote
 
@@ -138,10 +144,9 @@ function readDate(name, base) {
     return next && next <= addDays(base, 21) ? next : null;
   }
   if (year) return makeDate(year < 100 ? 2000 + year : year, month, day);
-  // Just past is unclear. Long past is next year: "5 Januari", said in December.
+  // Just past stays past, for the hint. Long past is next year: "5 Januari", said in December.
   const date = makeDate(base.getFullYear(), month, day);
-  if (!date || date >= today) return date;
-  return date < addDays(base, -180) ? makeDate(base.getFullYear() + 1, month, day) : null;
+  return date && date < addDays(base, -180) ? makeDate(base.getFullYear() + 1, month, day) : date;
 }
 
 // The day in "[23/12 14.05] ", or null when it is not clear. Some phones write 12/23.

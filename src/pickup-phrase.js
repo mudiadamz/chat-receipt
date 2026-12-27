@@ -58,6 +58,19 @@ function withoutOverlap(phrases, others) {
   });
 }
 
+/** "sabtu apa minggu": here "apa" is "atau". It is left blank, at the same length, only between two days that are next to it. */
+export function blankDayChoice(words) {
+  if (!/ apa /i.test(words)) return words;
+  let text = words;
+  const phrases = findPhrases(words);
+  for (const [i, next] of phrases.entries()) {
+    const start = i > 0 ? endOf(phrases[i - 1]) : next.start;
+    const between = words.slice(start, next.start);
+    if (/^,? apa $/i.test(between)) text = text.slice(0, start) + " ".repeat(between.length) + text.slice(next.start);
+  }
+  return text;
+}
+
 /** Times behind a word like "diambil", without a day: "diambil jam 9 ya". Not "jam 9 malam ini", which is today. */
 export function findMarkedTimes(words, phrases) {
   const times = [...words.matchAll(MARKED_TIME)]

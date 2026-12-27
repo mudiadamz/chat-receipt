@@ -2,7 +2,7 @@
 // are quoted, so that the seller can ask or fill it in. Only for the page, never for the buyer.
 import { isFiller, normalize, tokenize } from "./order-tokens.js";
 import { fromIso, studyPickup } from "./pickup.js";
-import { withoutAsking, withoutPickup } from "./pickup-phrase.js";
+import { blankDayChoice, withoutAsking, withoutPickup } from "./pickup-phrase.js";
 
 const MOST_QUOTES = 3;
 
@@ -25,7 +25,8 @@ function openQuotes(order, { pickup, quotes }) {
 export function pickupHint(order) {
   const reading = study(order);
   const quotes = openQuotes(order, reading);
-  return quotes.length > 0 ? `${reading.isDayNamed ? "Tanggalnya belum jelas" : "Harinya belum disebut"}: ${quotes.map((quote) => `“${quote}”`).join(" dan ")}.` : "";
+  const problem = reading.isPast ? "Tanggalnya sudah lewat" : reading.isDayNamed ? "Tanggalnya belum jelas" : "Harinya belum disebut";
+  return quotes.length > 0 ? `${problem}: ${quotes.map((quote) => `“${quote}”`).join(" dan ")}.` : "";
 }
 
 /** Whether the chat says anything about a pickup. */
@@ -40,7 +41,7 @@ export function pickupKeys(order) {
 /** The unread lines without what they say about a pickup, when the page shows that somewhere else. */
 export function withoutPickupLines(order, unread) {
   if (unread.length === 0) return unread;
-  const known = knownLines(order);
+  const known = knownLines(order).map((line) => ({ line, plain: blankDayChoice(line) }));
   if (known.length === 0) return unread;
   return unread.flatMap((entry) => {
     const text = findRest(entry.text, known);
@@ -64,7 +65,10 @@ function knownLines(order) {
 function findRest(text, known) {
   const isKnown = (part) => {
     const words = part.replace(/\s+/g, " ").trim();
-    return known.some((line) => line.includes(words)) && saysOnlyPickup(words);
+    const found = known.find(({ line }) => line.includes(words));
+    if (!found) return false;
+    const start = found.line.indexOf(words);
+    return saysOnlyPickup(found.plain.slice(start, start + words.length));
   };
   if (isKnown(text)) return "";
   const parts = [...text.matchAll(/.*?(?:[,.;!]+(?=\s|$)|$)/gu)].map(([part]) => part).filter(Boolean);

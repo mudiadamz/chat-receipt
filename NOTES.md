@@ -66,6 +66,7 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
   - Checked in Chrome at 360 and 320 px, served from the branch: both chats, the partly understood one, an ordinary order, HTML in the chat, only a pickup line, a very long word; for the unclear ones also reload, copied texts, the list, correcting it there. No sideways scroll, no console errors, no other host.
   - The line under the list also says that an iPhone may remove it by itself. The advice to copy the list is in that sentence, once.
   - Looked at again on 27 Dec 2026, at 360 and 320 px: "diambil 26 Desember" (a day too late) is quoted with the hint and not filled in, "28 Desember" is filled in as "besok".
+- After v0.2.2, on `pickup-date-words`: "apa" directly between two days ("sabtu apa minggu") is read as "atau", and nowhere else. A day that is just past gets "Tanggalnya sudah lewat" instead of "belum jelas", when every day named for the pickup is past; it is still not filled in. More than 180 days past is next year, as before. 242 tests.
 
 ## Left
 
@@ -76,7 +77,7 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
 - The list lives in `localStorage` only: clearing the browser's data removes it, and iPhones may do that by themselves after a week without a visit. The page says so and advises to copy it now and then. There is no way to read a copied list back in.
 - "besok diambil jam 9", with the day in front, is quoted with the hint, not filled in. "jam 9" without "diambil" stays unread. "diambil sore ini", "malam ini" and "weekend" get no hint.
 - "10 risol 5rb 26 Desember", without "diambil" or "buat", shows the date as unread and does not fill it in. "kue 17 agustus 5 box 50rb" is still read wrong, as 17 "kue" and 5 box "agustus".
-- The hint always says that the day is not clear, also when it was only the time ("jam 9", later "jam 10"), or when another line names another day ("diambil lusa", "besok aku transfer"). A time in an unclear line is quoted, not filled in.
+- Unless the day is past, the hint says that the day is not clear, also when it was only the time ("jam 9", later "jam 10"), or when another line names another day ("diambil lusa", "besok aku transfer"). A time in an unclear line is quoted, not filled in.
 - Other talk behind a pickup is not shown, as on every line: "diambil Rabu ya, yang pedas". A request on a line of its own ("tambah ya") is not shown either.
 - The same chat with one line more is a new order for the list. Only the same text is recognised.
 - Two spellings ("es teh", "esteh"), and "box" next to "dus", are not added up.

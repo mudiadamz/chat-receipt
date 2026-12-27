@@ -175,3 +175,58 @@ test("a very long chat is read quickly", () => {
   read("besok jam 9 jam 10 ".repeat(1_000));
   assert.ok(performance.now() - start < 5_000);
 });
+
+test("apa between two days is read like atau, and shown once", () => {
+  const FRIDAY = new Date(2026, 11, 25, 10, 0);
+  for (const line of [
+    "diambilnya sabtu apa minggu ya", "Diambil Sabtu apa Minggu?", "diambil besok apa lusa ya kak", "diambil hari Sabtu apa hari Minggu", "diambil besok jam 9 apa lusa jam 10",
+    "diambil 26 Desember apa 27 Desember", "diambil 26/12 apa 27/12 ya", "bisa diambil sabtu apa minggu ga kak?", "diambil besok apa minggu depan ya", "diambil sabtu, apa minggu ya",
+    "diambil besok apa sabtu ya", // the same day on a Friday, but still a question
+  ]) {
+    const order = read(line, { now: FRIDAY });
+    assert.deepEqual([order.pickup, pickupHint(order), unread(order), order.rows.length], [null, quoted(line), [], 1], line);
+    const other = read(line.replace("apa", "atau"), { now: FRIDAY });
+    assert.deepEqual([other.pickup, pickupHint(other), unread(other)], [null, quoted(line.replace("apa", "atau")), []], line);
+  }
+});
+
+test("apa anywhere else is no atau, and goods next to it stay in sight", () => {
+  for (const [line, date, expected, isQuoted] of [
+    ["diambilnya sabtu bisa apa nggak", undefined, [], true], ["diambilnya sabtu apa nggak ya", undefined, ["diambilnya sabtu apa nggak ya"], true],
+    ["diambilnya sabtu, ada apa aja", "2026-12-26", [], false], ["diambilnya sabtu, minggu ini ada apa", undefined, ["minggu ini ada apa"], true],
+    ["diambilnya sabtu minggu apa", undefined, ["diambilnya sabtu minggu apa"], true], ["diambilnya apa sabtu", undefined, ["diambilnya apa sabtu"], false],
+    ["diambilnya sabtu apa minggu ini ada promo", undefined, ["diambilnya sabtu apa minggu ini ada promo"], true],
+    ["ada apa aja", undefined, [], false], ["minggu ini ada apa", undefined, ["minggu ini ada apa"], false], ["sabtu bisa apa nggak", undefined, [], false],
+    ["acaranya sabtu apa minggu ya", undefined, ["acaranya sabtu apa minggu ya"], false], ["sabtu apa minggu ya", undefined, ["sabtu apa minggu ya"], false],
+  ]) {
+    const order = read(line);
+    assert.deepEqual([order.pickup?.date, unread(order), pickupHint(order)], [date, expected, isQuoted ? quoted(line) : ""], line);
+  }
+  for (const line of ["diambilnya sabtu apa minggu sama 2 lemper", "diambilnya sabtu apa minggu sama lemper ya", "diambilnya sabtu apa minggu tambah ya", "2 lemper diambilnya sabtu apa minggu"]) {
+    const order = read(line);
+    assert.ok(order.rows.some(({ name }) => name.includes("lemper")) || unread(order).includes(line), `${line}: ${unread(order)}`);
+  }
+  assert.deepEqual(unread(read("diambilnya sabtu apa minggu, sama tambah lemper ya")), ["sama tambah lemper ya"]);
+  const two = read("diambilnya sabtu apa minggu, 2 lemper 4rb");
+  assert.deepEqual([two.rows[1].name, two.rows[1].qty, unread(two)], ["lemper", 2, []]);
+});
+
+test("a day that is past is called past, not unclear, and is not put a year ahead", () => {
+  const MONDAY = new Date(2026, 11, 28, 10, 0);
+  const past = (quote) => `Tanggalnya sudah lewat: “${quote}”.`;
+  for (const line of ["diambil 26 Desember", "diambil 27 Desember ya kak", "diambil 26/12 jam 9", "diambil Sabtu 26 Desember", "diambil 26 Desember?", "diambil 26 Desember atau 27 Desember", "diambil 26 Desember apa 27 Desember"]) {
+    const order = read(line, { now: MONDAY });
+    assert.deepEqual([order.pickup, pickupHint(order), unread(order), describeProblems(order)], [null, past(line), [], ""], line);
+  }
+  assert.equal(hint("diambil 26 Desember\ntransfer besok ya", { now: MONDAY }), past("diambil 26 Desember"));
+  for (const [line, date] of [["diambil 28 Desember", "2026-12-28"], ["diambil 29 Desember", "2026-12-29"], ["diambil 2 Januari", "2027-01-02"], ["diambil 2/1", "2027-01-02"], ["diambil hari ini", "2026-12-28"]]) {
+    const order = read(line, { now: new Date(2026, 11, 28, 23, 59) });
+    assert.deepEqual([order.pickup?.date, pickupHint(order)], [date, ""], line);
+  }
+  // One day that is still to come, a weekday that does not fit, or "tgl 26" without a month: not clear, as before.
+  for (const line of ["diambil 26 Desember atau 29 Desember", "diambil Jumat 26/12", "diambil tgl 26", "diambil 31/11"]) assert.equal(hint(line, { now: MONDAY }), quoted(line), line);
+  assert.equal(hint("diambil 26 Desember\neh 29 Desember aja", { now: MONDAY }), quoted("diambil 26 Desember", "eh 29 Desember aja"));
+  // A copied message counts from its own day.
+  const copied = readChat(createOrder(), "[24/12 09.05] Rina: 10 risol @5rb\n[24/12 09.06] Rina: diambil 26 Desember", { now: MONDAY });
+  assert.deepEqual([copied.pickup?.date, pickupHint(copied)], ["2026-12-26", ""]);
+});
