@@ -66,7 +66,7 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
   - Checked in Chrome at 360 and 320 px, served from the branch: both chats, the partly understood one, an ordinary order, HTML in the chat, only a pickup line, a very long word; for the unclear ones also reload, copied texts, the list, correcting it there. No sideways scroll, no console errors, no other host.
   - The line under the list also says that an iPhone may remove it by itself. The advice to copy the list is in that sentence, once.
   - Looked at again on 27 Dec 2026, at 360 and 320 px: "diambil 26 Desember" (a day too late) is quoted with the hint and not filled in, "28 Desember" is filled in as "besok".
-- After v0.2.2, on `pickup-date-words`: "apa" directly between two days ("sabtu apa minggu") is read as "atau", and nowhere else. A day that is just past gets "Tanggalnya sudah lewat" instead of "belum jelas", when every day named for the pickup is past; it is still not filled in. More than 180 days past is next year, as before. 242 tests.
+- After v0.2.2, on `pickup-date-words`: "apa" directly between two days ("sabtu apa minggu") is read as "atau", and nowhere else. A day that is just past gets "Tanggalnya sudah lewat" instead of "belum jelas", when every day named for the pickup is past; it is still not filled in. Without a year, more than 180 days past is next year, as before, and more than 180 days ahead is last year when that day is at most 180 days back: "28 Desember" on 2 January is past. 243 tests.
 
 ## Left
 
