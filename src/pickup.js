@@ -145,10 +145,10 @@ function readDate(name, base) {
   }
   if (year) return makeDate(year < 100 ? 2000 + year : year, month, day);
   // Just past stays past, for the hint. Long past is next year: "5 Januari", said in December.
-  // The other way round, far ahead is last year when that is near: "28 Desember", said in January.
+  // Last year's day is meant when it is at most 60 days back: "28 Desember", said in January. "17 Agustus" is an order far ahead.
   const [lastYear, date, nextYear] = [-1, 0, 1].map((ahead) => makeDate(base.getFullYear() + ahead, month, day));
   if (date && date < addDays(base, -180)) return nextYear;
-  return date > addDays(base, 180) && lastYear >= addDays(base, -180) ? lastYear : date;
+  return lastYear >= addDays(base, -60) ? lastYear : date;
 }
 
 // The day in "[23/12 14.05] ", or null when it is not clear. Some phones write 12/23.

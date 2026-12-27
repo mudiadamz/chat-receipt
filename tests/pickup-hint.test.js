@@ -234,7 +234,8 @@ test("a day that is past is called past, not unclear, and is not put a year ahea
 test("early in the year, a day late in the last year is past, not almost a year ahead", () => {
   const JANUARY = new Date(2027, 0, 2, 10, 0);
   const past = (quote) => `Tanggalnya sudah lewat: “${quote}”.`;
-  for (const line of ["diambil 28 Desember", "diambil 28 des jam 9 ya", "diambil 28/12", "diambil Senin 28 Desember", "diambil 28 Desember atau 29 Desember", "diambil 1 Januari"]) {
+  for (const line of ["diambil 28 Desember", "diambil 28 des jam 9 ya", "diambil 28/12", "diambil Senin 28 Desember", "diambil 28 Desember atau 29 Desember", "diambil 1 Januari",
+    "diambil 10 November", "diambil 3 November", "diambil 3/11"]) {
     const order = read(line, { now: JANUARY });
     assert.deepEqual([order.pickup, pickupHint(order), unread(order), order.rows.length], [null, past(line), [], 1], line);
   }
@@ -243,12 +244,14 @@ test("early in the year, a day late in the last year is past, not almost a year 
     ["diambil 2 Januari", JANUARY, "2027-01-02"], ["diambil 5 Januari", JANUARY, "2027-01-05"], ["diambil 5/1", JANUARY, "2027-01-05"],
     ["diambil 28 Desember 2027", JANUARY, "2027-12-28"], ["diambil 28/12/2027", JANUARY, "2027-12-28"],
     ["diambil 2 Januari", new Date(2026, 11, 28), "2027-01-02"], ["diambil 28 Desember", new Date(2026, 11, 28), "2026-12-28"],
-    // 180 days ahead, then 184 ahead with last year's day 181 back, then 185 ahead with 180 back.
-    ["diambil 1 Juli", JANUARY, "2027-07-01"], ["diambil 5 Juli", JANUARY, "2027-07-05"], ["diambil 6 Juli", JANUARY, undefined],
+    // Last year's 3 November is 60 days back, and past. From 61 days back it is an order far ahead.
+    ["diambil 3 November", JANUARY, undefined], ["diambil 2 November", JANUARY, "2027-11-02"], ["diambil 2/11", JANUARY, "2027-11-02"],
+    ["diambil 1 Oktober", JANUARY, "2027-10-01"], ["diambil 17 Agustus", JANUARY, "2027-08-17"], ["diambil 6 Juli", JANUARY, "2027-07-06"],
+    ["diambil 31 Desember", new Date(2027, 2, 1), undefined], ["diambil 31 Desember", new Date(2027, 2, 2), "2027-12-31"],
     ["diambil 29 Februari", new Date(2028, 0, 2), "2028-02-29"], ["diambil 29 Februari", new Date(2028, 11, 28), undefined],
-    ["diambil 29 Februari", JANUARY, undefined], ["diambil 28 Desember", new Date(2028, 1, 29), undefined],
+    ["diambil 29 Februari", JANUARY, undefined], ["diambil 31 Desember", new Date(2028, 1, 29), undefined], ["diambil 30 Desember", new Date(2028, 1, 29), "2028-12-30"],
   ]) assert.equal(dateOf(line, now), date, `${line} on ${now.toDateString()}`);
   // A day that does not exist this year, or a weekday of the other year, is not clear.
   for (const line of ["diambil 29 Februari", "diambil 29/2", "diambil Selasa 28 Desember"]) assert.equal(hint(line, { now: JANUARY }), quoted(line), line);
-  assert.equal(hint("diambil 28 Desember", { now: new Date(2028, 1, 29) }), past("diambil 28 Desember"));
+  assert.equal(hint("diambil 31 Desember", { now: new Date(2028, 1, 29) }), past("diambil 31 Desember"));
 });
