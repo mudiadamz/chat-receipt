@@ -2,16 +2,9 @@
 
 ## Status
 
-v0.2.2: a pickup line is no longer shown as unread, and an unclear day gets a hint. It is live once it is on main. v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
+v0.2.2: a pickup line is no longer shown as unread, and an unclear day gets a hint. On main and live since 2026-12-28, checked on the public page at 360 px. v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
 
 Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide, with a look at 1280. Not yet tried on a real phone.
-
-## Left at the merge of `pickup-date-hints`
-
-**Not before Mon 28 Dec 2026 12:00 WIB.** A video filmed on v0.2.1 goes out then, and a push to main changes the live page. The version, this file and the README are ready, so it is only:
-
-- `git fetch origin`, `git switch main`, `git merge --ff-only origin/pickup-date-hints`, `git push origin main`.
-- Look at https://nota.admuiux.com on a phone: "10 risol @5rb" with "diambil Rabu jam 9 ya kak" under it shows the day and nothing in red.
 
 ## The five checks
 
