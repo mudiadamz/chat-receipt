@@ -19,6 +19,7 @@ const REPEATED = [
 export function readItems(tokens, text) {
   const parts = groupNames(tokens, text);
   if (parts.length === 0 || parts.some((part) => part.type === "bad" || part.type === "percent")) return null;
+  markCounts(parts);
   const shape = parts.map((part) => LETTER[isBigNumber(part) ? "price" : part.type]).join("");
   const repeated = REPEATED.find(({ whole }) => whole.test(shape));
   const whole = readWhole(text);
@@ -42,8 +43,28 @@ function readWhole(text) {
   };
 }
 
-const isBigNumber = (part) => part.type === "number" && !part.unit && part.value >= 1_000;
+const isBigNumber = (part) => part.type === "number" && !part.unit && !part.isCount && part.value >= 1_000;
 const isMoreOrLessThanOne = ({ value, unit }) => value !== 1 && SOLD_BY_AMOUNT.has(unit); // 5 kg, 1/2 kg, 3 meter
+
+// "nasi box 1500 @25rb", "nasi box 25rb x 1500": a big number (M) behind a name is the quantity when "@" or "x" sets it apart from the price.
+const COUNT_BY_SIGN = /^(?:WX?M(?=X?A[PM]|XP)|W(?:A?P|AM)XM)/;
+const TWO_BIG = /^WX?M(?=XM)/; // "1.500 x 25.000"
+
+function markCounts(parts) {
+  const shape = parts.map((part) => (isBigNumber(part) ? "M" : LETTER[part.type])).join("");
+  for (let i = 0; i < parts.length; i++) {
+    const near = shape.slice(i, i + 5);
+    const bySign = COUNT_BY_SIGN.exec(near);
+    const match = bySign ?? TWO_BIG.exec(near);
+    if (!match) continue;
+    const at = i + match[0].length - 1;
+    const { value, hasThousands } = parts[at];
+    // "kalender 2027 @25rb" and "nokia 3310 @200rb": a number without a dot may be a year or model, unless it is a whole hundred.
+    const isCount = hasThousands || value % 100 === 0;
+    // "25.000 x 1.500" can be either way round, so it stays unread.
+    if (isCount && (bySign || value <= parts[at + 2].value)) parts[at].isCount = true;
+  }
+}
 
 // Neighbouring words become one name part, without "halo kak mau pesan" and "ya kak".
 function groupNames(tokens, text) {

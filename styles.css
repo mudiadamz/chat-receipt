@@ -123,7 +123,7 @@ textarea { display: block; min-height: 9.8rem; line-height: 1.5; resize: vertica
 .row .line { flex-wrap: wrap; } /* "3 meter semuanya 60.000 60.000" is too wide for a small phone */
 .row .line + .line { margin-top: .5rem; }
 .row .name { flex: 1; min-width: 0; font-weight: 700; }
-.row .quantity { flex: none; width: 3.6rem; text-align: center; }
+.row .quantity { flex: none; width: 3.6rem; padding-left: .2rem; padding-right: .2rem; text-align: center; } /* "12.500" has to fit */
 .row .price { flex: none; width: 6.9rem; font-variant-numeric: tabular-nums; }
 .row .unit { color: var(--soft); }
 .row .amount { flex: 1; font-size: 1.1rem; text-align: right; font-variant-numeric: tabular-nums; }

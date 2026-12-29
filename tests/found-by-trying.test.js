@@ -170,3 +170,39 @@ test("when the total in the chat fits 'for all', the sentence says so", () => {
   assert.equal(describeProblems(read("Risol Mayo x2 Rp10.000\nLemper x1 Rp4.000\nSubtotal Rp14.000\nOngkir Rp9.000\nTotal Rp23.000")),
     "Cek dulu: di chat tertulis total 23.000, hitungan di sini 33.000. Mungkin harganya sudah untuk semua.");
 });
+
+test("a quantity of 1.000 or more behind the name, when '@' or 'x' tells it from the price", () => {
+  for (const [text, qty, price, name = "nasi box"] of [
+    ["nasi box 1000 @25rb", 1_000, 25_000], ["nasi box 1500 @25rb", 1_500, 25_000], ["nasi box 1.500 @25rb", 1_500, 25_000],
+    ["nasi box 1.500 x 25.000", 1_500, 25_000], ["nasi box 1500 x 25.000", 1_500, 25_000], ["nasi box 1500 × 25.000", 1_500, 25_000],
+    ["nasi box 1500x25rb", 1_500, 25_000], ["nasi box x 1500 @25rb", 1_500, 25_000], ["nasi box 1500 x @25rb", 1_500, 25_000],
+    ["nasi box 25rb x 1500", 1_500, 25_000], ["nasi box @25.000 x 1.500", 1_500, 25_000], ["nasi box 12.500 @5rb", 12_500, 5_000],
+    ["nasi box 1.250 @25rb", 1_250, 25_000], ["undangan 2.000 @1.500", 2_000, 1_500, "undangan"], ["nasi box 1500 @25rb/pcs", 1_500, 25_000],
+    ["nasi box 1.500 x 1.500", 1_500, 1_500], ["nasi box 1.500 x 25.000 = 37.500.000", 1_500, 25_000], ["nasi box\n1500 @25rb", 1_500, 25_000],
+  ]) {
+    const order = read(text);
+    assert.deepEqual([rows(text), unread(text), order.rows[0]?.basisIsClear], [[[qty, name, price]], [], true], text);
+    assert.equal(summarize(order).total, qty * price, text);
+  }
+  assert.deepEqual(rows("risol 1500 @2rb kopi 2 @5rb"), [[1_500, "risol", 2_000], [2, "kopi", 5_000]]);
+});
+
+test("quantities next to that keep their reading", () => {
+  for (const [text, qty, name, price] of [
+    ["nasi box 150 @25rb", 150, "nasi box", 25_000], ["nasi box 999 @25rb", 999, "nasi box", 25_000],
+    ["nasi box 1500 pcs @25rb", 1_500, "nasi box", 25_000], ["nasi box 1.500 pcs @25rb", 1_500, "nasi box", 25_000],
+    ["1500 nasi box @25rb", 1_500, "nasi box", 25_000], ["1.500 nasi box @25rb", 1_500, "nasi box", 25_000],
+    ["nasi box 150 x 25.000", 150, "nasi box", 25_000], ["1000 risol 2rb", 1_000, "risol", 2_000],
+    ["es teh 5000 x 2", 2, "es teh", 5_000], ["risol 2 @5000 = 10000", 2, "risol", 5_000],
+  ]) {
+    assert.deepEqual([rows(text), unread(text)], [[[qty, name, price]], []], text);
+  }
+});
+
+test("a big number that may be the price, or part of the name, stays unread", () => {
+  for (const text of ["risol 1000 2000", "5.000 x 2", "risol 2rb 1000", "nasi box 1500 25rb", "nasi box @25rb 1500",
+    "nasi box 25.000 x 1.500", "undangan 2.000 x 1.500",
+    "kalender 2027 @25rb", "kaos 2026 @50rb", "kalender 2027 x 25rb", "kalender 2027 x 25.000", "kalender 2027 2 @25rb", "nokia 3310 @200rb"]) {
+    assert.deepEqual([rows(text), unread(text)], [[], [text]], text);
+  }
+});
