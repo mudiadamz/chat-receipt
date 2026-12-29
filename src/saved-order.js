@@ -76,7 +76,8 @@ const isNone = (value) => value === null;
 const isFlag = (value) => typeof value === "boolean";
 const isAmount = (value) => Number.isSafeInteger(value) && value >= 0;
 const isOver0 = (value) => Number.isFinite(value) && value > 0;
-const isQuestion = (value) => isText(value?.text) && Array.isArray(value.options) && value.options.every(Number.isFinite);
+const isQuestion = (value) => isText(value?.text) && Array.isArray(value.options) && value.options.every(Number.isFinite)
+  && (value.quantities === undefined || (Array.isArray(value.quantities) && value.quantities.every(isOver0)));
 
 export function isRow(row) {
   return isText(row?.key) && isText(row.name) && isText(row.unit) && (isNone(row.qty) || isOver0(row.qty))

@@ -31,8 +31,8 @@ const LIST_NUMBER = /^(\d{1,3})\s*[.)](?:\s*(?=\p{L})|\s+(?=\d))/u;
  * @param {string} text what was pasted
  * @param {{sender?: string}} options only read the copied lines of this sender
  * @returns {{
- *   items: {name: string, unit: string, qty: number, price: number|null, basis: "each"|"total"|null,
- *     basisIsClear: boolean, question: {text: string, options: number[]}|null, source: string}[],
+ *   items: {name: string, unit: string, qty: number|null, price: number|null, basis: "each"|"total"|null,
+ *     basisIsClear: boolean, question: {text: string, options: number[], quantities?: number[]}|null, source: string}[],
  *   shipping: object|null, discount: object|null, deposit: object|null,
  *   statedTotals: number[], unread: {text: string, reason: "number"|"no_number"}[], senders: string[]
  * }}
