@@ -9,6 +9,8 @@
 <h3 align="center"><a href="https://nota.admuiux.com">Coba sekarang, gratis</a></h3>
 <p align="center">Langsung jalan di HP. Tanpa daftar, tanpa pasang aplikasi.</p>
 
+<p align="center">Dipimpin <a href="https://mudiadamz.github.io/speaking/">Adam Mudianto</a>, developer lead.</p>
+
 ## Pernah begini?
 
 Pesanan masuk lewat chat. Kamu scroll ke atas, hitung satu-satu di kalkulator, ketik ulang totalnya. Baru terkirim, pembelinya tanya, "ongkirnya udah masuk belum, kak?"
