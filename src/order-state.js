@@ -144,6 +144,13 @@ export function rowAmount(row) {
 /** "beras 5kg 70rb": there is a price, but only the seller knows whether it is per kilo. */
 export const needsChoice = ({ qty, price, basis }) => basis === null && price !== null && qty > 0 && qty !== 1;
 
+/** The seller tapped one of the possible prices. In "1.500 x 750" the other number is the quantity then. */
+export function answerPrice(row, value) {
+  const { options, quantities } = row.question;
+  const qty = row.qty ?? quantities?.[options.indexOf(value)] ?? null;
+  Object.assign(row, { qty, price: value, question: null, basisIsClear: row.basis !== null, fromMemory: false });
+}
+
 export const isBlank = (row) => !row.name.trim() && row.price === null && !row.question;
 
 export function summarize(order) {
@@ -206,6 +213,7 @@ export function describeProblems(order) {
 function describeMissing({ missing, missingFees }) {
   const names = [...missing.map((row) => row.name.trim() || "barang tanpa nama"), ...missingFees.map((kind) => FEE_NAMES[kind])];
   if (names.length === 1) {
+    if (missing[0]?.question?.quantities) return `jumlah dan harga ${names[0]} belum dipilih`;
     if (missing.some(needsChoice)) return `harga ${names[0]} belum dipilih, per ${missing[0].unit} atau untuk semua`;
     const isPriced = missing.length === 1 && missing[0].price !== null;
     return `${names[0]} belum ada ${isPriced ? "jumlahnya" : missingFees.length === 1 && missingFees[0] !== "shipping" ? "angkanya" : "harganya"}`;

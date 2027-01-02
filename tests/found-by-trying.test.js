@@ -2,7 +2,9 @@
 // with all its tests green, was tried on 341 more made-up but realistic order chats.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOrder, readChat, summarize, describeProblems } from "../src/order-state.js";
+import { answerPrice, createOrder, describeProblems, readChat, rowAmount, summarize } from "../src/order-state.js";
+import { buildReceipt, receiptText } from "../src/receipt.js";
+import { isRow } from "../src/saved-order.js";
 
 const read = (text) => readChat(createOrder(), text);
 const total = (text) => summarize(read(text)).total;
@@ -169,4 +171,113 @@ test("the remainder is compared, a heading is not unread", () => {
 test("when the total in the chat fits 'for all', the sentence says so", () => {
   assert.equal(describeProblems(read("Risol Mayo x2 Rp10.000\nLemper x1 Rp4.000\nSubtotal Rp14.000\nOngkir Rp9.000\nTotal Rp23.000")),
     "Cek dulu: di chat tertulis total 23.000, hitungan di sini 33.000. Mungkin harganya sudah untuk semua.");
+});
+
+test("a quantity of 1.000 or more behind the name, when '@' or 'x' tells it from the price", () => {
+  for (const [text, qty, price, name = "nasi box"] of [
+    ["nasi box 1000 @25rb", 1_000, 25_000], ["nasi box 1500 @25rb", 1_500, 25_000], ["nasi box 1.500 @25rb", 1_500, 25_000],
+    ["nasi box 1.500 x 25.000", 1_500, 25_000], ["nasi box 1500 x 25.000", 1_500, 25_000], ["nasi box 1500 × 25.000", 1_500, 25_000],
+    ["nasi box 1500x25rb", 1_500, 25_000], ["nasi box x 1500 @25rb", 1_500, 25_000], ["nasi box 1500 x @25rb", 1_500, 25_000],
+    ["nasi box 25rb x 1500", 1_500, 25_000], ["nasi box @25.000 x 1.500", 1_500, 25_000], ["nasi box 12.500 @5rb", 12_500, 5_000],
+    ["nasi box 1.250 @25rb", 1_250, 25_000], ["undangan 2.000 @1.500", 2_000, 1_500, "undangan"], ["nasi box 1500 @25rb/pcs", 1_500, 25_000],
+    ["nasi box 1.500 x 1.500", 1_500, 1_500], ["nasi box 1.500 x 25.000 = 37.500.000", 1_500, 25_000], ["nasi box\n1500 @25rb", 1_500, 25_000],
+  ]) {
+    const order = read(text);
+    assert.deepEqual([rows(text), unread(text), order.rows[0]?.basisIsClear], [[[qty, name, price]], [], true], text);
+    assert.equal(summarize(order).total, qty * price, text);
+  }
+  assert.deepEqual(rows("risol 1500 @2rb kopi 2 @5rb"), [[1_500, "risol", 2_000], [2, "kopi", 5_000]]);
+});
+
+test("quantities next to that keep their reading", () => {
+  for (const [text, qty, name, price] of [
+    ["nasi box 150 @25rb", 150, "nasi box", 25_000], ["nasi box 999 @25rb", 999, "nasi box", 25_000],
+    ["nasi box 1500 pcs @25rb", 1_500, "nasi box", 25_000], ["nasi box 1.500 pcs @25rb", 1_500, "nasi box", 25_000],
+    ["1500 nasi box @25rb", 1_500, "nasi box", 25_000], ["1.500 nasi box @25rb", 1_500, "nasi box", 25_000],
+    ["nasi box 150 x 25.000", 150, "nasi box", 25_000], ["1000 risol 2rb", 1_000, "risol", 2_000],
+    ["es teh 5000 x 2", 2, "es teh", 5_000], ["risol 2 @5000 = 10000", 2, "risol", 5_000],
+  ]) {
+    assert.deepEqual([rows(text), unread(text)], [[[qty, name, price]], []], text);
+  }
+});
+
+test("a big number that may be the price, or part of the name, stays unread", () => {
+  for (const text of ["risol 1000 2000", "5.000 x 2", "risol 2rb 1000", "nasi box 1500 25rb", "nasi box @25rb 1500",
+    "nasi box 25.000 x 1.500", "undangan 2.000 x 1.500",
+    "kalender 2027 @25rb", "kaos 2026 @50rb", "kalender 2027 x 25rb", "kalender 2027 x 25.000", "kalender 2027 2 @25rb", "nokia 3310 @200rb"]) {
+    assert.deepEqual([rows(text), unread(text)], [[], [text]], text);
+  }
+});
+
+const asked = (text) => read(text).rows.map((row) => [row.qty, row.name, row.price, row.question?.text, row.question?.options]);
+
+test("the number behind '@' is the price of one, also below 1.000, and the other one is the quantity", () => {
+  for (const [text, qty = 1_000, price = "500"] of [
+    ["stiker 1000 @500"], ["stiker 1.000 @500"], ["1100 stiker @500", 1_100], ["1250 stiker @500", 1_250], ["stiker x 1000 @500"],
+    ["stiker 1000 x @500"], ["1000 x stiker @500"], ["1000 @500 stiker"], ["stiker 1000 @500/pcs"], ["stiker\n1000 @500"],
+    ["stiker @500 x 1000"], ["stiker @500 1000 pcs"], ["stiker @Rp500 1000 pcs", 1_000, "Rp500"], ["stiker @500 x 200", 200],
+    ["200 stiker @500", 200], ["stiker 999 @500", 999], ["stiker 1.500 x 500/pcs", 1_500],
+  ]) {
+    assert.deepEqual([asked(text), unread(text)], [[[qty, "stiker", null, price, [500_000, 500]]], []], text);
+  }
+});
+
+test("without a clear quantity next to '@', nothing is swapped", () => {
+  for (const text of ["stiker 1250 @500", "kalender 2027 @500", "stiker @500 1000", "stiker 1000 @500 = 500.000", "1000 stiker @500 = 500.000",
+    "stiker 1,500 @500", "1,500 stiker @500", "kopi 25rb @2"]) {
+    assert.deepEqual([rows(text), unread(text)], [[], [text]], text);
+  }
+});
+
+test("a number of 1.000 or more in front of the name is the quantity, also with a price below 1.000", () => {
+  for (const text of ["1000 stiker 500", "1000 stiker x 500", "1000 x stiker 500"]) {
+    assert.deepEqual([asked(text), unread(text)], [[[1_000, "stiker", null, "500", [500_000, 500]]], []], text);
+  }
+  assert.deepEqual(rows("5000 risol 2"), [[2, "risol", 5_000]]);
+});
+
+test("'1.500 x 750' can be either way round, so the seller says which one is the price", () => {
+  for (const [text, pair = "1.500 x 750"] of [
+    ["stiker 1.500 x 750"], ["stiker 1500x750", "1500 x 750"], ["stiker 1,500 x 750", "1,500 x 750"], ["1.500 x 750 stiker"], ["stiker\n1.500 x 750"],
+    ["stiker 1.500 x 750 = 1.125.000"],
+  ]) {
+    const order = read(text);
+    assert.deepEqual([asked(text), unread(text), order.rows[0].question.quantities],
+      [[[null, "stiker", null, pair, [750, 1_500]]], [], [1_500, 750]], text);
+    assert.equal(describeProblems(order), "Belum lengkap: jumlah dan harga stiker belum dipilih.", text);
+  }
+  const answer = (value, fields) => {
+    const row = Object.assign(read("stiker 1.500 x 750").rows[0], fields);
+    answerPrice(row, value);
+    return [row.qty, row.price, row.question, row.basisIsClear, rowAmount(row)];
+  };
+  assert.deepEqual(answer(750), [1_500, 750, null, true, 1_125_000]);
+  assert.deepEqual(answer(1_500), [750, 1_500, null, true, 1_125_000]);
+  assert.deepEqual(answer(750, { qty: 1_400 }), [1_400, 750, null, true, 1_050_000]); // typed by hand before
+});
+
+test("a price with 'x' and a quantity that is no likely price is not asked", () => {
+  for (const [text, qty, price] of [["es teh 5000 x 2", 2, 5_000], ["es teh 5000 x 48", 48, 5_000], ["es teh 5.000 x 120", 120, 5_000],
+    ["es teh 750 x 1.500", 750, 1_500], ["es teh 1.500 x 750 pcs", 750, 1_500], ["es teh 5rb x 150", 150, 5_000]]) {
+    assert.deepEqual([rows(text), unread(text)], [[[qty, "es teh", price]], []], text);
+  }
+});
+
+test("behind pulsa, token and the like a number of 1.000 or more is what it is worth, not a quantity", () => {
+  for (const text of ["pulsa 10.000 @12.000", "pulsa 10000 @12rb", "pulsa telkomsel 10.000 @12.000", "pulsa 10.000 x 12.000", "pulsa 12rb x 10.000",
+    "pulsa 10.000 @500", "token listrik 20.000 @22.000", "voucher game 50.000 @52rb", "paket data 10.000 @12.000", "kuota 10000 @12rb",
+    "top up 50.000 @52.000", "topup 50.000 @52.000", "saldo 50.000 @52.000", "e-money 50.000 @52.000"]) {
+    assert.deepEqual([rows(text), unread(text)], [[], [text]], text);
+  }
+  assert.deepEqual(rows("pulsa 10.000 x 2"), [[2, "pulsa", 10_000]]);
+  assert.deepEqual(rows("pulsa 10.000 x 100"), [[100, "pulsa", 10_000]]);
+  assert.deepEqual(rows("pulsa 10.000"), [[1, "pulsa", 10_000]]);
+});
+
+test("while it is open which number is the price, the receipt names no quantity, and the question survives a reload", () => {
+  const order = read("stiker 1.500 x 750");
+  assert.match(receiptText(buildReceipt(order, { shop: "", buyer: "", date: new Date(2026, 11, 29) })), /^\? x stiker = belum ada harga$/m);
+  const [row] = order.rows;
+  assert.ok(isRow(JSON.parse(JSON.stringify(row))));
+  assert.ok(!isRow({ ...row, question: { ...row.question, quantities: ["750"] } }));
 });

@@ -2,7 +2,7 @@
 // whenever a second reading is possible; the caller then shows the piece as unread.
 import { hasNumberWord } from "./number-words.js";
 import { isFiller, readValue } from "./order-tokens.js";
-import { ASKING, DAY_WORDS, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT, SOLD_BY_AMOUNT } from "./order-words.js";
+import { ASKING, DAY_WORDS, DENOMINATED, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT, SOLD_BY_AMOUNT } from "./order-words.js";
 
 // One letter per token (a run of words is one W), so that the shape of a piece is a string.
 const LETTER = { name: "W", number: "N", price: "P", times: "X", at: "A", equals: "E", per: "S", bad: "B", percent: "B" };
@@ -19,6 +19,7 @@ const REPEATED = [
 export function readItems(tokens, text) {
   const parts = groupNames(tokens, text);
   if (parts.length === 0 || parts.some((part) => part.type === "bad" || part.type === "percent")) return null;
+  markCounts(parts, text);
   const shape = parts.map((part) => LETTER[isBigNumber(part) ? "price" : part.type]).join("");
   const repeated = REPEATED.find(({ whole }) => whole.test(shape));
   const whole = readWhole(text);
@@ -42,8 +43,29 @@ function readWhole(text) {
   };
 }
 
-const isBigNumber = (part) => part.type === "number" && !part.unit && part.value >= 1_000;
+const isBigNumber = (part) => part.type === "number" && !part.unit && !part.isCount && part.value >= 1_000;
 const isMoreOrLessThanOne = ({ value, unit }) => value !== 1 && SOLD_BY_AMOUNT.has(unit); // 5 kg, 1/2 kg, 3 meter
+
+// "nasi box 1500 @25rb", "nasi box 25rb x 1500": a big number (M) behind a name is the quantity when "@" or "x" sets it apart from the price.
+// N is a small number without a unit: "stiker 1000 @500", "stiker @500 x 1000", "stiker 1000 x 500/pcs".
+const COUNT_BY_SIGN = /^(?:WX?M(?=X?A[PMN]|XP|X?NS)|W(?:A?P|A[MN])XM)/;
+const TWO_BIG = /^WX?M(?=XM)/; // "1.500 x 25.000"
+
+function markCounts(parts, text) {
+  const shape = parts.map((part) => (isBigNumber(part) ? "M" : part.type === "number" && part.unit ? "U" : LETTER[part.type])).join("");
+  for (let i = 0; i < parts.length; i++) {
+    const near = shape.slice(i, i + 6);
+    const bySign = COUNT_BY_SIGN.exec(near);
+    const match = bySign ?? TWO_BIG.exec(near);
+    if (!match || DENOMINATED.test(text.slice(parts[i].start, parts[i].end))) continue;
+    const at = i + match[0].length - 1;
+    const { value, hasThousands } = parts[at];
+    // "kalender 2027 @25rb" and "nokia 3310 @200rb": a number without a dot may be a year or model, unless it is a whole hundred.
+    const isCount = hasThousands || value % 100 === 0;
+    // "25.000 x 1.500" can be either way round, so it stays unread.
+    if (isCount && (bySign || value <= parts[at + 2].value)) parts[at].isCount = true;
+  }
+}
 
 // Neighbouring words become one name part, without "halo kak mau pesan" and "ya kak".
 function groupNames(tokens, text) {
@@ -103,7 +125,17 @@ function readItem(parts, { text, isAboutGold, isCorrection, isAsking }) {
       numbers = numbers.filter((part) => part !== size);
     }
   }
-  if (prices.length < 2) [numbers, prices] = withBarePrice(numbers, prices, parts);
+  const isDenominated = names.some((part) => DENOMINATED.test(text.slice(part.start, part.end)));
+  const pair = isDenominated ? null : findEitherWay(numbers, prices, parts);
+  if (pair) return askWhichIsPrice(pair, readName([...names, ...sizes], text, {}), text);
+  const marked = numbers.find((part) => isMarkedPrice(part, parts));
+  if (marked) {
+    const others = numbers.filter((part) => part !== marked);
+    if (prices.length > 0 || others.length > 1 || (others.some(isBigNumber) && parts[0] !== others[0])) return null;
+    if (others.length === 1) [numbers, prices] = [others, [barePrice(marked)]];
+  } else if (prices.length < 2) {
+    [numbers, prices] = withBarePrice(numbers, prices, parts, isDenominated);
+  }
   if (numbers.length > 1 || prices.length > 2) return null;
 
   const count = numbers[0] ?? { value: 1, unit: "" };
@@ -129,6 +161,34 @@ function readItem(parts, { text, isAboutGold, isCorrection, isAsking }) {
   const basisIsClear = base.basisIsClear || isTotal || isEach;
   const basis = isTotal ? "total" : !basisIsClear && isMoreOrLessThanOne(count) ? null : "each";
   return { ...base, ...readAnswer(price), basis, basisIsClear };
+}
+
+const isLikelyPrice = ({ value }) => value >= 100 && value < 1_000 && value % 25 === 0; // 150, 500, 750, but not 2, 48 or 120
+
+// The number behind "@" is the price of one, and so is "500" in "500/pcs". From 1.000 up it is read as a price anyway.
+function isMarkedPrice(part, parts) {
+  const i = parts.indexOf(part);
+  return !part.unit && !part.isCount && part.value < 1_000
+    && (parts[i - 1]?.type === "at" || (parts[i + 1]?.type === "per" && isLikelyPrice(part)));
+}
+
+// "stiker 1.500 x 750": 1.500 pieces of 750, or 750 of 1.500? The total is the same, the work is not.
+function findEitherWay(numbers, prices, parts) {
+  if (parts.some((part) => part.type === "at" || part.type === "per")) return null;
+  const i = parts.findIndex((part, at) => part.type === "times" && numbers.includes(parts[at + 1]) && !parts[at + 1].unit && isLikelyPrice(parts[at + 1])
+    && (numbers.includes(parts[at - 1]) ? isBigNumber(parts[at - 1]) : prices.includes(parts[at - 1]) && parts[at - 1].options)); // 1,500
+  if (i < 0) return null;
+  const pair = [parts[i - 1], parts[i + 1]];
+  const [first, second] = pair.map(({ value, options }) => value ?? options[0]);
+  const others = [...numbers, ...prices].filter((part) => !pair.includes(part));
+  if (others.length > 1 || others.some((part) => part.value !== first * second)) return null; // "= 1.125.000" fits both
+  return { start: pair[0].start, end: pair[1].end, first, second };
+}
+
+function askWhichIsPrice({ start, end, first, second }, name, text) {
+  if (!name.name || hasNumberWord(name.name)) return null;
+  const question = { text: text.slice(start, end), options: [second, first], quantities: [first, second] };
+  return { ...name, qty: null, price: null, basis: "each", basisIsClear: true, question };
 }
 
 // "banner 2x1 meter 50rb"
@@ -163,9 +223,13 @@ function withoutSize(prices, sizes) {
 }
 
 // People also type prices without "rb": "risol 5000", "2 pcs risol 5.000", "risol 2x5".
-function withBarePrice(numbers, prices, parts) {
+function withBarePrice(numbers, prices, parts, isDenominated) {
   const big = numbers.filter(isBigNumber);
   if (prices.length === 1 && big.length === 0) return [numbers, prices];
+  if (big.length === 1 && prices.length === 0 && numbers.length === 2 && !isDenominated && startsWithCountOf(parts, big[0])) {
+    const price = numbers.find((part) => part !== big[0]);
+    if (!price.unit && isLikelyPrice(price)) return [big, [barePrice(price)]]; // "1000 stiker 500"
+  }
   if (big.length > 0 && prices.length + big.length <= 2) {
     // "1000 risol 2rb": the first of two is the quantity when a name follows it.
     const startsWithCount = parts[0] === big[0] && parts[1]?.type === "name" && prices.length + big.length === 2 && numbers.length < 3
@@ -180,6 +244,9 @@ function withBarePrice(numbers, prices, parts) {
   }
   return [numbers, prices];
 }
+
+// "1000 stiker", "1000 x stiker"
+const startsWithCountOf = (parts, number) => parts[0] === number && parts[parts[1]?.type === "times" ? 2 : 1]?.type === "name";
 
 // Which of two small numbers is the price, when the line says so.
 function smallPrice([first, second], parts) {

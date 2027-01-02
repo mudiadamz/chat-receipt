@@ -51,7 +51,7 @@ function feeText(fee, value) {
 
 function receiptLine(row) {
   const amount = rowAmount(row);
-  const count = `${formatQuantity(row.qty ?? 0)}${row.unit ? ` ${row.unit}` : ""}`;
+  const count = `${formatQuantity(row.qty ?? "?")}${row.unit ? ` ${row.unit}` : ""}`;
   let detail = `${count} x ${formatNumber(row.price ?? 0)}`;
   if (amount === null) detail = row.unit ? count : `${count} buah`;
   else if (row.basis === "total") detail = `${row.unit ? count : `${count} buah`}, harga semuanya`;
@@ -76,7 +76,7 @@ export function receiptText(receipt) {
 
 function textLine(row) {
   const amount = rowAmount(row);
-  const count = formatQuantity(row.qty ?? 0);
+  const count = formatQuantity(row.qty ?? "?");
   const what = `${count} ${row.unit || "x"} ${row.name.trim() || "Barang"}`;
   if (amount === null) return `${what} = ${noAmount(row)}`;
   const each = row.basis === "each" && row.qty !== 1 ? ` @ ${formatNumber(row.price)}` : "";

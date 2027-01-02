@@ -1,7 +1,7 @@
 // One item on the page: name, quantity, price, and the choice "each or for all".
 import { button, element, setValue, showQuestion } from "./dom.js";
 import { formatNumber, formatQuantity, readPrice, readQuantity } from "./format.js";
-import { needsChoice, rowAmount } from "./order-state.js";
+import { answerPrice, needsChoice, rowAmount } from "./order-state.js";
 
 const COMMON_PRICES = [5_000, 10_000, 15_000, 20_000];
 const asOptions = (prices) => prices.map((value) => ({ label: formatNumber(value), value }));
@@ -39,7 +39,7 @@ export function createRowView(row, handlers) {
   }
 
   function pick(value) {
-    Object.assign(row, { price: value, question: null, basisIsClear: row.basis !== null, fromMemory: false });
+    answerPrice(row, value);
     price.value = formatNumber(value);
     handlers.onpriced(row);
     handlers.onnext(row);
@@ -103,6 +103,7 @@ export function createRowView(row, handlers) {
   function ask(isFirstMissing) {
     if (needsChoice(row)) return { text: `${formatNumber(row.price)} itu per ${row.unit}, atau untuk semuanya?` };
     if (row.price !== null) return {};
+    if (row.question?.quantities) return { text: `“${row.question.text}”: harga satunya yang mana?`, options: asOptions(row.question.options) };
     if (row.question?.options.length > 1) return { text: `“${row.question.text}” itu berapa?`, options: asOptions(row.question.options) };
     if (row.question?.options.length === 1) return { text: `“${row.question.text}” maksudnya ini?`, options: asOptions(row.question.options) };
     if (row.question) return { text: "Harganya belum kebaca. Tulis angkanya, misalnya 5000.", options: [] };

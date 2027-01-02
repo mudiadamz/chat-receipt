@@ -2,16 +2,9 @@
 
 ## Status
 
-v0.2.2: a pickup line is no longer shown as unread, and an unclear day gets a hint. It is live once it is on main. v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
+v0.2.2: a pickup line is no longer shown as unread, and an unclear day gets a hint. On main and live since 2026-12-28, checked on the public page at 360 px. v0.2.1, 2026-12-23: what a buyer says about payment is shown, and counts only after the seller's tap. v0.2.0, the same day: the order list. Live at https://nota.admuiux.com: the GitHub Pages site of this repository, shown by admuiux.com under that name, so a push to main updates it. `docs/demo.gif` is filmed from `docs/demo-steps.json`.
 
 Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide, with a look at 1280. Not yet tried on a real phone.
-
-## Left at the merge of `pickup-date-hints`
-
-**Not before Mon 28 Dec 2026 12:00 WIB.** A video filmed on v0.2.1 goes out then, and a push to main changes the live page. The version, this file and the README are ready, so it is only:
-
-- `git fetch origin`, `git switch main`, `git merge --ff-only origin/pickup-date-hints`, `git push origin main`.
-- Look at https://nota.admuiux.com on a phone: "10 risol @5rb" with "diambil Rabu jam 9 ya kak" under it shows the day and nothing in red.
 
 ## The five checks
 
@@ -30,6 +23,10 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
 - 211 `node --test` tests, 29 of them new in v0.2.1, all written before the code they test (19 at the start, 10 after trying chats). 33 came with v0.2.0: 32 before the code, one after. Of the first 149, 87 were written before any code (the first commit holds them, failing). 30 came later, for things that were read wrong or needlessly refused. 28 came with v0.1.1, all but one before the code, and 4 with v0.1.2.
 - "beras 5kg 70rb", "1/2 kg ayam 40rb", "kain 3 meter 60rb": kilos, litres and metres with a bare price are asked, per kilo (or metre) or for all, and do not count until chosen. "@14rb", "14rb/kg", "14rb perkilo", "20rb/meter" and exactly one kilo or metre stay clear.
 - "Risol mayo" on one line and "2 x 5.000" (or "2 pcs @5000", "5.000 x 2") on the next are one item, also in copied WhatsApp lines of the same person. Greetings, talk, people, addresses, lines with a quantity or price of their own, and amounts that come before their names are not joined.
+- "nasi box 1500 @25rb", "nasi box 1.500 x 25.000": 1.000 or more behind the name is the quantity when "@" or "x" sets it apart from the price. Unread, as before: "25.000 x 1.500" (the larger number first), and a number without a dot that is no whole hundred ("kalender 2027 @25rb", "nokia 3310 @200rb", also "nasi box 1250 @25rb"), which may be a year or a model.
+- The number behind "@" is always the price of one, never the quantity: "stiker 1000 @500", "1100 stiker @500", "stiker @500 x 1000" are 1.000 or 1.100 pieces, and the page asks whether 500 is 500 or 500.000, as for "200 stiker @500". Unread: "stiker @500 1000", "stiker 1000 @500 = 500.000", "kopi 25rb @2".
+- "stiker 1.500 x 750" can be either way round, so the row has no quantity and no price yet and asks "harga satunya yang mana?". One tap fills in both. Only when the number behind "x" could be a price: 100 to 999, in steps of 25. So "es teh 5000 x 48" is read as before, but "kopi 5.000 x 100" is asked now too.
+- Behind pulsa, token, voucher, kuota, paket data, top up, saldo and e-money (`DENOMINATED` in `src/order-words.js`) a number of 1.000 or more is what it is worth: "pulsa 10.000 @12.000" is unread, "pulsa 10.000 x 2" is two.
 - The last chat and every choice made in it are kept in `localStorage`, on this phone only, and are back when the page opens again. "Kosongkan" removes them, and the page says so. The example is never kept. Missing, blocked, full or damaged storage was tried in Chrome: the page works, it only forgets.
 - "Bandung 40100", "Kota Bandung 40100" or "Bandung, Jawa Barat 40100" on a line of its own is shown as unread, not counted: only known cities and provinces (`src/place.js`, lists in `src/order-words.js`) and exactly five digits. One word more ("kopi aceh 40100"), a dot ("Bandung 40.100"), a unit or a quantity, and it is an item as before.
 - The time to read a chat grows with its length, also when everything is on one line. 20,000 letters of "2 risol 5rb " took about 3.2 s and now 0.2 s; with commas in between, 84 s and now 0.7 s. The tests count the letters read, so a busy computer does not matter.
@@ -70,6 +67,8 @@ Tested with Node 22.24 and headless Chrome on Windows 11, at 360 and 320 px wide
 
 ## Left
 
+- "aqua 1500 @6rb" is read as 1.500 pieces, 9.000.000, without a warning, though 1500 is the size in ml. It is written exactly like "nasi box 1500 @25rb", and only a list of brands could tell them apart. With "1500ml" it is read right.
+- "10.000 pulsa @12.000", the number in front, is still 10.000 pieces. "stiker 1000 500", without "@" or "x", is still read as 500 of 1.000, with the question whether the price is for all.
 - A DP that v0.2.0 counted on the buyer's word stays counted: nothing in the stored order tells it from a DP the seller confirmed.
 - Not read as a claim: "sudah kak" as the answer to "sudah transfer?", "bayar lunas ya", "udah lunas kan", "aku transfer 30rb ya" (that one is shown as unread), and a transfer that is only a picture.
 - With two transfers in one chat the last one is quoted. The other stays in the list of unread lines.
@@ -110,6 +109,7 @@ In v0.2.1: what the receipt says about a DP that only the buyer named. Leaving i
 
 ## The mistakes
 
+- "stiker 1000 @500" became 500 pieces of 1.000. The total was right, so nothing looked wrong, and no test had a price below 1.000 next to a quantity above it. Making "nasi box 1500 @25rb" readable also turned "pulsa 10.000 @12.000" into 120 million: that change was tried on goods only.
 - Pickup hints: the first version read a whole line again for every day in it. 20,000 letters on one line went from 0.3 to 9 seconds, with all tests green, because the speed test had commas. In the list a very long word in the quote made the page scroll sideways; only the browser check with such a word showed it.
 - v0.2.1: payment words could become goods. "udah dilunasin 30rb" and "sudah melakukan pembayaran sebesar Rp 30.000" were added to the total as an item, and "10 risol 3rb udah lunas" without a comma was not read at all. All three were already so in v0.2.0, and only showed up when trying chats.
 - v0.2.1: "udah transfer setengah dulu ya" first asked for Lunas, which would have counted all of it with one tap.

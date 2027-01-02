@@ -35,6 +35,9 @@ export const SIZE_UNITS = words(`
   ml cc g gr gram grm cm mm m inch inci oz l watt rasa warna lapis tingkat susun sisi in1 up tahun thn th bulan bln`);
 export const NUMBER_BELONGS_AFTER = words("isi level lv lvl no size ukuran uk type tipe seri varian grade ply ke");
 
+// Behind these a number of 1.000 or more is what the thing is worth: "pulsa 10.000 @12.000" is one, not ten thousand.
+export const DENOMINATED = /(?:^|[^\p{L}])(?:pulsa|token|voucher|kuota|paket\s+data|top[\s-]?up|saldo|e-?(?:money|toll|wallet))(?!\p{L})/iu;
+
 // "2 buah naga" is dragon fruit, not two pieces of dragon.
 export const FRUIT_AFTER_BUAH = words("naga potong campur segar beku pir apel mangga");
 
