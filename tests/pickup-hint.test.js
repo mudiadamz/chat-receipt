@@ -234,7 +234,7 @@ test("a day that is past is called past, not unclear, and is not put a year ahea
 test("early in the year, a day late in the last year is past, not almost a year ahead", () => {
   const JANUARY = new Date(2027, 0, 2, 10, 0);
   const past = (quote) => `Tanggalnya sudah lewat: “${quote}”.`;
-  for (const line of ["diambil 28 Desember", "diambil 28 des jam 9 ya", "diambil 28/12", "diambil Senin 28 Desember", "diambil 28 Desember atau 29 Desember", "diambil 1 Januari",
+  for (const line of ["diambil 31 Desember", "diambil 28 Desember", "diambil 28 des jam 9 ya", "diambil 28/12", "diambil Senin 28 Desember", "diambil 28 Desember atau 29 Desember", "diambil 1 Januari",
     "diambil 10 November", "diambil 3 November", "diambil 3/11"]) {
     const order = read(line, { now: JANUARY });
     assert.deepEqual([order.pickup, pickupHint(order), unread(order), order.rows.length], [null, past(line), [], 1], line);
