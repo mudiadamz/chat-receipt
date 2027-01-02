@@ -8,7 +8,7 @@ import { NO_NAME } from "./list-text.js";
 import { NOT_KEPT, createListView } from "./list-view.js";
 import { createMemoryView } from "./memory-view.js";
 import { addEntry, findSame, openEntry, updateEntry } from "./order-list.js";
-import { addRow, confirmDeposit, createOrder, describeProblems, readChat, setPickup, summarize } from "./order-state.js";
+import { acceptDeposit, addRow, confirmDeposit, createOrder, describeProblems, readChat, setPickup, summarize } from "./order-state.js";
 import { hasPickupLine } from "./pickup-hint.js";
 import { createPriceMemory } from "./price-memory.js";
 import { buildReceipt, claimHint, receiptFileName, receiptText } from "./receipt.js";
@@ -166,11 +166,14 @@ function renderReceipt(summary) {
   say("");
 }
 
+const currentHint = () => claimHint(order, findEdited()?.payment === "paid" ? "paid" : undefined);
+
 function renderClaim() {
-  const hint = claimHint(order, findEdited()?.payment === "paid" ? "paid" : undefined);
+  const hint = currentHint();
   byId("claim").hidden = !hint;
   byId("claim-text").textContent = hint?.text ?? "";
   byId("claim-confirm").hidden = !hint?.canConfirm;
+  byId("claim-confirm").textContent = hint?.isQuestion ? "Boleh, jadikan DP" : "Ya, sudah masuk";
 }
 
 // ---- Sending, saving, copying ------------------------------------------------
@@ -337,7 +340,7 @@ buyer.addEventListener("input", () => {
   Object.assign(order, { buyer: buyer.value, isBuyerTyped: true });
   render();
 });
-byId("claim-confirm").addEventListener("click", () => changeFee("deposit", confirmDeposit(order)));
+byId("claim-confirm").addEventListener("click", () => changeFee("deposit", currentHint()?.isQuestion ? acceptDeposit(order) : confirmDeposit(order)));
 byId("send").addEventListener("click", () => send().catch(failed));
 byId("save").addEventListener("click", () => save().catch(failed));
 byId("copy").addEventListener("click", copy);

@@ -128,6 +128,42 @@ const isAmount = (token) => token.type === "price" || token.type === "number";
 const isKnown = (token) => isFiller(token) || token.type === "equals" || CLAIM_WORDS.has(token.text.toLowerCase());
 const valueOf = (token) => (token.type === "price" ? token.checks.length === 0 : !token.unit && token.value >= 1_000) ? token.value : null;
 
+// "dp dulu 20rb boleh?", "boleh dp 20rb ga kak", "dp 20rb ya?". Read with every amount written as #.
+const SOFT = `(?:${POLITE}|dulu|dl|aja|saja|aj|segitu|gitu|kan)`;
+const NO = "(?:ga|gak|gk|nggak|ngga|enggak|engga|tidak|tdk)";
+const LEAVE = `(?:boleh|bolehkah|blh|bole|bisa|bisakah|gapapa|gakpapa|ngapapa|nggapapa|gpp|${NO} (?:papa|apa-apa|apa apa))(?: (?:apa|atau))?(?: ${NO})?`;
+const REST = "(?:sisa(?:nya)?(?: \\p{L}+){1,5}? )?"; // "sisanya pas ambil boleh?"
+const ASKED_DOWN = `(?:${DOWN}(?: ${SOFT})* #|# (?:${SOFT} )*${DOWN})(?: ${SOFT})*`;
+const PAY_WORD = `(?:${SOFT}|${ME}|kalau|kalo|klo|bayar|transfer|tf|trf|kasih|pakai|pake)`;
+const LEAVE_BEFORE = new RegExp(`${START}${LEAVE}(?: ${PAY_WORD})* ${ASKED_DOWN}${END}`, "iu"); // "boleh dp 20rb"
+const LEAVE_BEHIND = new RegExp(`${START}${ASKED_DOWN} ${REST}${LEAVE}(?: ${SOFT})*$`, "iu"); // "dp 20rb boleh"
+const ENDS_WITH_DOWN = new RegExp(`${START}${ASKED_DOWN}$`, "iu");
+const ONLY_LEAVE = new RegExp(`^(?:${SOFT} )*${REST}${LEAVE}(?: ${SOFT})*$`, "iu");
+const ONLY_SOFT = new RegExp(`^${SOFT}(?: ${SOFT})*$`, "iu");
+const ALREADY = new RegExp(`${START}${DONE}${END}`, "iu"); // "udah dp 50rb ya?" asks whether it came in
+
+/** Whether the DP in the chat is only a question: "dp dulu 20rb boleh?". A question about anything else does not count. */
+export function asksDeposit(text, { sender } = {}) {
+  if (!mentionsDeposit(text)) return false;
+  const clauses = readLines(String(text), []).filter((line) => !(sender && line.sender && line.sender !== sender))
+    .flatMap((line) => splitClauses(line.text).map((clause) => ({ clause, by: line.sender })));
+  // The first DP with an amount is the one that is read.
+  const i = clauses.findIndex(({ clause }) => mentionsDeposit(clause) && /#/.test(withoutAmounts(clause)));
+  if (i < 0) return false;
+  const words = withoutAmounts(clauses[i].clause);
+  if (ALREADY.test(words)) return false;
+  if (LEAVE_BEFORE.test(words) || LEAVE_BEHIND.test(words)) return true;
+  if (!ENDS_WITH_DOWN.test(words)) return false;
+  if (clauses[i].clause.endsWith("?")) return true;
+  // "dp dulu 20rb ya, boleh?", also in the next message of the same person.
+  const next = clauses[i + 1];
+  if (next?.by !== clauses[i].by) return false;
+  const nextWords = withoutAmounts(next.clause);
+  return ONLY_LEAVE.test(nextWords) || (next.clause.endsWith("?") && ONLY_SOFT.test(nextWords));
+}
+
+const withoutAmounts = (clause) => tokenize(normalize(clause)).map((token) => (isAmount(token) ? "#" : token.text)).join(" ");
+
 /** Whether a DP is named anywhere, also by the seller: "dp 15rb dulu ya kak", and then "udah aku transfer". */
 export const mentionsDeposit = (text) => SAID[0][1].test(text);
 

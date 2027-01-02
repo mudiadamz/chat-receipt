@@ -6,7 +6,7 @@ const words = (text) => new Set(text.trim().split(/\s+/));
 export const COUNT_UNITS = words(`
   pcs pc pce biji bj buah bh bks bungkus bgks box bok dus kotak ktk porsi prs pack pak pax pkt paket cup gelas gls
   botol btl toples loyang potong ptg lembar lbr ikat ekor ekr lusin kodi set mangkok mangkuk piring lsn prsi unit tangkai renceng pouch jar keping tusuk sachet
-  renteng karton rim kantong plastik tray slop kaleng butir btr batang btg roll pasang psg sisir tandan buket slice
+  renteng karton rim kantong plastik tray slop kaleng butir btr batang btg roll pasang psg sisir tandan buket slice kuntum helai
   kg kilo kilogram kilogramm ons liter ltr meter mtr`);
 
 // A size when something else is counted: "2 beras 5kg".
@@ -15,6 +15,9 @@ export const WEIGHTS = words("kg kilo kilogram ons liter ltr meter mtr");
 // "beras 5kg 70rb", "1/2 kg ayam 40rb", "kain 3 meter 60rb": per kilo or metre, or for all of it?
 // Neither is the usual reading.
 export const SOLD_BY_AMOUNT = words("kg kilo kilogram kilogramm ons liter ltr meter mtr");
+
+// Parts one thing is made of: "buket mawar 20 tangkai 350rb" is 350.000 for the bouquet, or for every stem?
+export const PART_UNITS = words("tangkai kuntum lembar lbr helai potong ptg slice batang btg butir btr tusuk keping");
 
 // These may be halves: "1,5 kg", "1/2 lusin".
 export const DIVISIBLE = new Set([...WEIGHTS, "lusin", "lsn", "porsi", "loyang"]);
@@ -81,6 +84,9 @@ export const CLAIM_WORDS = words(`
   dp-nya di bukti buktinya masuk kirim dikirim ke via lewat pakai pake rekening rek bca bri bni bsi mandiri gopay ovo dana shopeepay qris
   barusan baru tadi td pagi siang sore malam kemarin pas berikut setengah separuh separo sebagian langsung full melakukan dilakukan berhasil nggih njih sampun nya sisa sisanya kekurangan kekurangannya wes wis uda tak`);
 
+// Asking whether something is all right, next to a DP: "dp dulu 20rb gapapa?".
+export const LEAVE_WORDS = words("boleh bolehkah blh bole bisa bisakah gapapa gakpapa ngapapa nggapapa gpp papa apa apa-apa atau kan");
+
 // Where to bring it. The numbers behind these on the same line are house numbers and postcodes.
 export const PLACE_WORDS = words(`
   kirim kirimnya kirimin dikirim antar anter diantar dianter alamat alamatnya jl jln jalan rt rw gg gang blok kodepos ke`);
@@ -97,7 +103,7 @@ export const TALK_ANYWHERE = words(`
   makasih mksh mksih makasi terimakasih terima kasih trims thanks thank thx tq suwun nuhun ditunggu tunggu kirim kirimnya
   kirimin dikirim antar anter diantar dianter diambil transfer tf trf bayar bayarnya cod kapan berapa brp alamat alamatnya
   ready bisa boleh maaf sorry gimana selamat semoga lancar laris total totalnya jumlah ongkir ongkirnya diskon dp rekening
-  rek qris lunas atas a/n sampai nyampe sampe jam foto lihat liat info katalog menu daftar`);
+  rek qris lunas atas a/n sampai nyampe sampe jam foto lihat liat info katalog menu daftar gapapa gakpapa ngapapa nggapapa gpp`);
 
 // ... or starts it: "yang pedas ya", "jangan pakai saus".
 export const TALK_FIRST = words(`

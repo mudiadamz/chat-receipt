@@ -10,6 +10,9 @@ export function formatNumber(value) {
   return value < 0 ? `-${digits}` : digits;
 }
 
+/** "350rb", the way a price is said in a chat. */
+export const shortPrice = (value) => (value >= 1_000 && value < 1_000_000 && value % 1_000 === 0 ? `${value / 1_000}rb` : formatNumber(value));
+
 export function formatQuantity(value) {
   return String(value).replace(".", ",");
 }

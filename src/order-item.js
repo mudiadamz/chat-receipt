@@ -2,7 +2,7 @@
 // whenever a second reading is possible; the caller then shows the piece as unread.
 import { hasNumberWord } from "./number-words.js";
 import { isFiller, readValue } from "./order-tokens.js";
-import { ASKING, DAY_WORDS, DENOMINATED, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PLAIN_UNITS, SAME_UNIT, SOLD_BY_AMOUNT } from "./order-words.js";
+import { ASKING, DAY_WORDS, DENOMINATED, DIVISIBLE, GOLD_OR_SCREEN, ORDER_VERBS, PART_UNITS, PLAIN_UNITS, SAME_UNIT, SOLD_BY_AMOUNT } from "./order-words.js";
 
 // One letter per token (a run of words is one W), so that the shape of a piece is a string.
 const LETTER = { name: "W", number: "N", price: "P", times: "X", at: "A", equals: "E", per: "S", bad: "B", percent: "B" };
@@ -45,6 +45,15 @@ function readWhole(text) {
 
 const isBigNumber = (part) => part.type === "number" && !part.unit && !part.isCount && part.value >= 1_000;
 const isMoreOrLessThanOne = ({ value, unit }) => value !== 1 && SOLD_BY_AMOUNT.has(unit); // 5 kg, 1/2 kg, 3 meter
+
+// From here up a price is more than one part usually costs, so it may be for all of them: "sate 10 tusuk 25rb", not "sate 10 tusuk 3rb".
+const MOST_FOR_A_PART = 15_000;
+
+/** Whether a price behind a number of parts can be for one of them or for all. */
+export const mayBeForAllParts = ({ unit, price }) => PART_UNITS.has(unit) && price !== null && price >= MOST_FOR_A_PART;
+
+// "buket mawar 20 tangkai 350rb": the thing first, then how many parts it has. In "3 lembar kain 75rb" the sheets are counted.
+const isThingWithParts = (parts, count, price) => parts.length === 3 && parts[0].type === "name" && parts[1] === count && parts[2].start === price.start;
 
 // "nasi box 1500 @25rb", "nasi box 25rb x 1500": a big number (M) behind a name is the quantity when "@" or "x" sets it apart from the price.
 // N is a small number without a unit: "stiker 1000 @500", "stiker @500 x 1000", "stiker 1000 x 500/pcs".
@@ -159,8 +168,10 @@ function readItem(parts, { text, isAboutGold, isCorrection, isAsking }) {
   const isEach = parts.some((part) => part.type === "at" || part.type === "per") || isMultiplied(parts, count, price);
   if (isTotal && isEach) return null;
   const basisIsClear = base.basisIsClear || isTotal || isEach;
-  const basis = isTotal ? "total" : !basisIsClear && isMoreOrLessThanOne(count) ? null : "each";
-  return { ...base, ...readAnswer(price), basis, basisIsClear };
+  const answer = readAnswer(price);
+  const isOpen = isMoreOrLessThanOne(count) || (isThingWithParts(parts, count, price) && mayBeForAllParts({ unit: count.unit, price: answer.price }));
+  const basis = isTotal ? "total" : !basisIsClear && isOpen ? null : "each";
+  return { ...base, ...answer, basis, basisIsClear };
 }
 
 const isLikelyPrice = ({ value }) => value >= 100 && value < 1_000 && value % 25 === 0; // 150, 500, 750, but not 2, 48 or 120

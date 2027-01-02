@@ -1,7 +1,7 @@
 // The receipt as plain data. The picture and the text for WhatsApp are both made
 // from it, so they can never show different numbers.
 import { formatDate, formatNumber, formatQuantity } from "./format.js";
-import { describeClaim, isDepositIn, needsChoice, rowAmount, summarize } from "./order-state.js";
+import { describeClaim, isDepositAsked, isDepositIn, needsChoice, rowAmount, summarize } from "./order-state.js";
 
 const NO_PRICE = "belum ada harga";
 const noAmount = (row) => (needsChoice(row) ? "harga belum jelas" : NO_PRICE);
@@ -10,8 +10,9 @@ const noAmount = (row) => (needsChoice(row) ? "harga belum jelas" : NO_PRICE);
 export function buildReceipt(order, { shop, buyer, date }) {
   const summary = summarize(order);
   const fees = [];
+  const deposit = isDepositAsked(order) ? null : order.deposit; // a question is no DP
   // A DP that is only in the chat is named as such, and nothing is taken off for it.
-  const isOnlySaid = order.deposit?.value != null && !isDepositIn(order.deposit);
+  const isOnlySaid = deposit?.value != null && !isDepositIn(deposit);
   if (order.shipping) fees.push({ label: "Ongkir", amount: feeText(order.shipping, summary.shipping) });
   if (order.discount) {
     const label = order.discount.percent ? `Diskon ${formatQuantity(order.discount.percent)}%` : "Diskon";
@@ -26,7 +27,7 @@ export function buildReceipt(order, { shop, buyer, date }) {
     totalLabel: summary.isComplete ? "Total" : "Baru terhitung",
     total: `Rp ${formatNumber(summary.total)}`,
     depositLabel: isOnlySaid ? "DP (belum dikonfirmasi)" : "DP",
-    deposit: order.deposit ? feeText(order.deposit, summary.deposit) : null,
+    deposit: deposit ? feeText(deposit, summary.deposit) : null,
     remainder: summary.isComplete && summary.remainder !== null && !isOnlySaid ? `Rp ${formatNumber(summary.remainder)}` : null,
   };
 }
@@ -34,13 +35,18 @@ export function buildReceipt(order, { shop, buyer, date }) {
 /**
  * What the seller has to know before sending it: money that is only named in the chat.
  * @param {"none"|"deposit"|"paid"} [payment] what the list says about this order, when it is in there
- * @returns {{text: string, canConfirm: boolean}|null} `canConfirm`: one tap can put this DP on the receipt
+ * @returns {{text: string, canConfirm: boolean, isQuestion?: boolean}|null} `canConfirm`: one tap can put this DP on the receipt,
+ *   `isQuestion`: the buyer only asked for it, so the tap agrees to it and does not say that it came in
  */
 export function claimHint(order, payment) {
   const claim = describeClaim(order, payment);
   if (claim?.payment === "paid") return { text: `${claim.text}. Kalau uangnya sudah masuk, ketuk Lunas di daftar pesanan.`, canConfirm: false };
   if (claim?.amount === null) return { text: `${claim.text}. Kalau uangnya sudah masuk, isi jumlahnya di kolom DP.`, canConfirm: false };
   if (claim) return { text: `${claim.text}. Uangnya sudah masuk?`, canConfirm: true };
+  if (payment !== "paid" && isDepositAsked(order)) {
+    const { value, question } = order.deposit;
+    return { text: `Ditanya: DP ${value === null ? `“${question?.text ?? ""}”` : formatNumber(value)} boleh?`, canConfirm: value !== null, isQuestion: true };
+  }
   if (payment === "paid" || !order.deposit?.value || isDepositIn(order.deposit)) return null;
   return { text: `DP Rp ${formatNumber(order.deposit.value)} baru disebut di chat. Uangnya sudah masuk?`, canConfirm: true };
 }

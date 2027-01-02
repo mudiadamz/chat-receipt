@@ -1,7 +1,7 @@
 // The order on the page: what was read from the chat plus what was changed by hand.
 import { formatNumber } from "./format.js";
 import { parseOrder } from "./parse-order.js";
-import { coversClaim, mentionsDeposit, readClaims } from "./payment-claim.js";
+import { asksDeposit, coversClaim, mentionsDeposit, readClaims } from "./payment-claim.js";
 import { pickupKeys, withoutPickupLines } from "./pickup-hint.js";
 import { fromIso, readPickup, toIso } from "./pickup.js";
 
@@ -24,6 +24,17 @@ export const createFee = (value) => ({ value, percent: null, question: null, sou
  * A DP that is only in the chat is somebody's word.
  */
 export const isDepositIn = (deposit) => Boolean(deposit) && deposit.value !== null && (deposit.isIn ?? deposit.source === null);
+
+/** Whether the buyer only asked for this DP, "dp dulu 20rb boleh?", and the seller did not answer yet. */
+export function isDepositAsked(order) {
+  const { deposit } = order;
+  if (!deposit || deposit.source === null || isDepositIn(deposit) || deposit.isAccepted || !asksDeposit(order.text, order)) return false;
+  // "boleh dp 50rb?" and later "udah aku transfer": then it is more than a question.
+  return !readClaims(order.text, order).some(({ isFull, amount }) => !isFull && (amount === null || amount === deposit.value));
+}
+
+/** The seller agrees to the DP the buyer asked for. Whether the money came in is another question. */
+export const acceptDeposit = ({ deposit }) => ({ ...deposit, isAccepted: true });
 
 /** The DP after the seller's tap: the amount typed before, or the one the buyer named. */
 export function confirmDeposit(order) {
@@ -158,12 +169,13 @@ export function summarize(order) {
   const missing = rows.filter((row) => rowAmount(row) === null);
   const goods = rows.reduce((sum, row) => sum + (rowAmount(row) ?? 0), 0);
   const feeValue = (fee) => (fee?.percent ? Math.round((goods * fee.percent) / 100) : fee?.value ?? 0);
-  const missingFees = FEES.filter((kind) => order[kind] && order[kind].value === null && !order[kind].percent);
+  const isAsked = isDepositAsked(order);
+  const missingFees = FEES.filter((kind) => order[kind] && order[kind].value === null && !order[kind].percent && !(kind === "deposit" && isAsked));
   const [shipping, discount, deposit] = FEES.map((kind) => feeValue(order[kind]));
   const total = goods + shipping - discount;
   return {
     rows, missing, missingFees, goods, shipping, discount, deposit, total,
-    remainder: order.deposit && !missingFees.includes("deposit") ? total - deposit : null,
+    remainder: order.deposit && !isAsked && !missingFees.includes("deposit") ? total - deposit : null,
     isComplete: missing.length === 0 && missingFees.length === 0,
   };
 }

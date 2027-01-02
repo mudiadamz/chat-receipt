@@ -1,6 +1,7 @@
 // One item on the page: name, quantity, price, and the choice "each or for all".
 import { button, element, setValue, showQuestion } from "./dom.js";
-import { formatNumber, formatQuantity, readPrice, readQuantity } from "./format.js";
+import { formatNumber, formatQuantity, readPrice, readQuantity, shortPrice } from "./format.js";
+import { mayBeForAllParts } from "./order-item.js";
 import { answerPrice, needsChoice, rowAmount } from "./order-state.js";
 
 const COMMON_PRICES = [5_000, 10_000, 15_000, 20_000];
@@ -93,6 +94,13 @@ export function createRowView(row, handlers) {
       const perPiece = formatNumber(rowAmount({ ...row, basis: "each" }) ?? 0);
       each.textContent = `${formatQuantity(row.qty ?? 0)} x ${formatNumber(row.price)} = ${perPiece}`;
       all.textContent = `${formatNumber(row.price)} total semua`;
+      const isOfParts = mayBeForAllParts(row);
+      if (isOfParts) {
+        each.textContent = `Per ${row.unit}, jadi ${perPiece}`;
+        all.textContent = `Total ${formatNumber(row.price)}`;
+      }
+      const first = isOfParts ? all : each; // in the order of the question
+      if (basis.firstChild !== first) basis.prepend(first);
       each.setAttribute("aria-pressed", String(row.basis === "each"));
       all.setAttribute("aria-pressed", String(row.basis === "total"));
     }
@@ -101,6 +109,7 @@ export function createRowView(row, handlers) {
   }
 
   function ask(isFirstMissing) {
+    if (needsChoice(row) && mayBeForAllParts(row)) return { text: `${shortPrice(row.price)} total atau per ${row.unit}?` };
     if (needsChoice(row)) return { text: `${formatNumber(row.price)} itu per ${row.unit}, atau untuk semuanya?` };
     if (row.price !== null) return {};
     if (row.question?.quantities) return { text: `“${row.question.text}”: harga satunya yang mana?`, options: asOptions(row.question.options) };
